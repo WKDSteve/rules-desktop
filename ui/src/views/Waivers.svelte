@@ -5,11 +5,12 @@
   // nothing is written over a change made since; the engine writes the file as a whole, keys sorted.
   import { tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
+  import { single } from '../lib/single';
   import { focusFirstInvalid } from '../lib/formErrors';
   import { translate, type Key } from '../lib/i18n';
   import { shownText } from '../lib/ruletext';
   import { warnBeforeUnload } from '../lib/unsaved';
-  import { removeOp, renewOp, waiveOp } from '../lib/write';
+  import { removeOp, renewOp, waiveOp, type Op } from '../lib/write';
   import FieldError from './FieldError.svelte';
 
   let { app }: { app: App } = $props();
@@ -50,44 +51,49 @@
     }
   });
 
-  async function add(): Promise<void> {
-    const etag = app.waiversEtag();
+  /** The operation of a waiver, made with the tag of the waivers file the page has once a write on its way is done. */
+  function withTag(make: (etag: string) => Op): () => Op[] | null {
+    return () => {
+      const etag = app.waiversEtag();
+      return etag === null ? null : [make(etag)];
+    };
+  }
+
+  async function addNow(): Promise<void> {
     idError = id.trim() === '';
     reasonError = reason.trim() === '';
     if (idError || reasonError) {
       void tick().then(() => focusFirstInvalid(addForm));
       return;
     }
-    if (etag === null) return;
+    if (app.waiversEtag() === null) return;
     const list = paths
       .split('\n')
       .map((p) => p.trim())
       .filter((p) => p !== '');
     sending = true;
     const outcome = await app
-      .write([waiveOp({ id: id.trim(), reason: reason.trim(), expires: expires.trim(), paths: list }, etag)])
+      .write(withTag((etag) => waiveOp({ id: id.trim(), reason: reason.trim(), expires: expires.trim(), paths: list }, etag)))
       .finally(() => (sending = false));
     if (outcome && outcome.saved > 0 && outcome.failures.length === 0 && outcome.conflicts.length === 0) {
       id = reason = expires = paths = '';
     }
   }
 
-  async function renew(waiverId: string): Promise<void> {
-    const etag = app.waiversEtag();
+  async function renewNow(waiverId: string): Promise<void> {
     renewError = !renewNone && renewTo.trim() === '';
     if (renewError) {
       void tick().then(() => focusFirstInvalid(renewForm));
       return;
     }
-    if (etag === null) return;
+    if (app.waiversEtag() === null) return;
     const end = renewNone ? ({ no_expiry: true } as const) : { expires: renewTo.trim() };
-    const outcome = await app.write([renewOp(waiverId, end, etag)]);
+    const outcome = await app.write(withTag((etag) => renewOp(waiverId, end, etag)));
     if (outcome && outcome.saved > 0) renewing = null;
   }
 
-  async function remove(waiverId: string): Promise<void> {
-    const etag = app.waiversEtag();
-    if (etag !== null) await app.write([removeOp(waiverId, etag)]);
+  async function removeNow(waiverId: string): Promise<void> {
+    await app.write(withTag((etag) => removeOp(waiverId, etag)));
   }
 
   function startRenew(waiverId: string, current?: string): void {
@@ -96,6 +102,11 @@
     renewNone = false;
     renewError = false;
   }
+
+  // One click is one request: a second one while it is on its way does nothing (a write of another waits for it).
+  const add = single(addNow);
+  const renew = single(renewNow);
+  const remove = single(removeNow);
 </script>
 
 <section aria-labelledby="wv-h">

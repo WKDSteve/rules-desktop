@@ -26,6 +26,30 @@ describe('forms', () => {
     expect(locked).toEqual([]);
   });
 
+  it('a write asked for from the page makes its operations only once a write on its way is done (with the tags then)', () => {
+    // A submit is not locked while a request is on its way (above): it waits for it. Operations built before the wait
+    // would carry the tag of the file as it was before that write.
+    const early = Object.entries(COMPONENTS).flatMap(([file, source]) =>
+      [...source.matchAll(/\bapp\s*\.write\((?!\s*(\(\)\s*=>|withTag\())[^\n]*/g)].map((m) => `${file}: ${m[0]}`),
+    );
+    expect(Object.values(COMPONENTS).some((source) => /\bapp\s*\.write\(\s*\(\)\s*=>/.test(source))).toBe(true);
+    expect(early).toEqual([]);
+  });
+
+  it('a form or button that writes sends one request per click: its handler goes through single()', () => {
+    // A write waits for the one on its way instead of being dropped, so a double click would otherwise write twice.
+    const handlers: Record<string, string[]> = {
+      './views/ViewsView.svelte': ['make', 'saveTransient', 'rename', 'remove'],
+      './views/RuleEditor.svelte': ['save', 'move', 'retire'],
+      './views/NewRule.svelte': ['run'],
+      './views/Waivers.svelte': ['add', 'renew', 'remove'],
+      './views/Sources.svelte': ['makeRuleset'],
+    };
+    for (const [file, names] of Object.entries(handlers)) {
+      for (const name of names) expect(COMPONENTS[file], `${file} ${name}`).toMatch(new RegExp(`const ${name} = single\\(${name}Now\\)`));
+    }
+  });
+
   it('every form that is sent names its checks itself (novalidate), not through the browser bubble', () => {
     const open = Object.entries(COMPONENTS).flatMap(([file, source]) =>
       [...source.matchAll(/<form\b[^>]*>/g)].filter((m) => !/novalidate|class="editor"/.test(m[0])).map((m) => `${file}: ${m[0].slice(0, 60)}`),

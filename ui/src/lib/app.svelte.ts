@@ -1054,26 +1054,21 @@ export class App {
    * Ask the engine to change rules. The page never decides what a change is: it sends the operations, reads the
    * document the engine answers with, and shows what came of each. Every change goes with the tag the person saw
    * (`if_match`), so that nothing is written over a change made since. Returns what came of it, or `null` when the
-   * hub refused the whole request (told in a notice).
+   * hub refused the whole request (told in a notice) or there was nothing to write.
+   *
+   * A write asked for while another one is still on its way (a form sent, or a key pressed on a rule that already
+   * shows its new place, while the views are read back) waits for that one instead of being dropped. Given as a
+   * function, its operations are made only then, from the state after it (with the tags the page has then; `null`
+   * when there is nothing to write any more). Several of them go one after the other, in the order asked.
    */
-  write(ops: Op[], options: { dryRun?: boolean; undoable?: boolean } = {}): Promise<Outcome | null> {
-    if (this.phase !== 'ready' || this.writing || ops.length === 0) return Promise.resolve(null);
-    const run = this.send(ops, options);
-    this.written = run;
-    return run;
-  }
-
-  /**
-   * A write the person asked for while another one is still on its way (a key pressed on a rule that already shows its
-   * new place while the views are read back): it waits for that one instead of being dropped, and its operations are
-   * made only then, from the state after it (`make` answers `null` when there is nothing to write any more). Several
-   * of them go one after the other, in the order asked.
-   */
-  async writeNext(make: () => Op[] | null, options: { dryRun?: boolean; undoable?: boolean } = {}): Promise<Outcome | null> {
+  async write(ops: Op[] | (() => Op[] | null), options: { dryRun?: boolean; undoable?: boolean } = {}): Promise<Outcome | null> {
     // The check, the making and the start of the write are one step: no other write can slip in between.
     while (this.writing) await this.written.catch(() => undefined);
-    const ops = make();
-    return ops ? this.write(ops, options) : null;
+    const made = typeof ops === 'function' ? ops() : ops;
+    if (this.phase !== 'ready' || made === null || made.length === 0) return null;
+    const run = this.send(made, options);
+    this.written = run;
+    return run;
   }
 
   private async send(ops: Op[], options: { dryRun?: boolean; undoable?: boolean }): Promise<Outcome | null> {

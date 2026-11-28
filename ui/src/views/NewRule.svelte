@@ -6,6 +6,7 @@
   // is made). Preview asks the engine for a dry run and shows what would happen; Create writes. What a good rule is,
   // is the engine's to say: its refusal is shown as it comes.
   import type { App } from '../lib/app.svelte';
+  import { single } from '../lib/single';
   import { dataPatch } from '../lib/edit';
   import { floating } from '../lib/floating';
   import { focusFirstInvalid } from '../lib/formErrors';
@@ -126,12 +127,12 @@
     return newOp({ family: family.trim(), title: title.trim(), severity, text, ruleset: ruleset.trim(), ...data });
   }
 
-  async function run(dryRun: boolean): Promise<void> {
+  async function runNow(dryRun: boolean): Promise<void> {
     const op = build();
     if (!op) return;
     sending = true;
     previewing = dryRun;
-    const outcome = await app.write([op], { dryRun }).finally(() => (sending = false));
+    const outcome = await app.write(() => [op], { dryRun }).finally(() => (sending = false));
     if (!outcome) return;
     if (dryRun) {
       preview = outcome;
@@ -146,6 +147,9 @@
       preview = outcome;
     }
   }
+
+  // One click is one request: a second one while it is on its way does nothing (a write of another waits for it).
+  const run = single(runNow);
 </script>
 
 <dialog

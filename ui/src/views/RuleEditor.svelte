@@ -4,6 +4,7 @@
   // its refusal is shown as it comes. Saving closes the editor; a conflict leaves it open with what was typed.
   import { untrack } from 'svelte';
   import type { App } from '../lib/app.svelte';
+  import { single } from '../lib/single';
   import { draftOf, patchOf, unchanged, type Body, type Draft } from '../lib/edit';
   import { translate, type Key } from '../lib/i18n';
   import { warnBeforeUnload } from '../lib/unsaved';
@@ -29,7 +30,7 @@
     if (dirty) return warnBeforeUnload();
   });
 
-  async function save(): Promise<void> {
+  async function saveNow(): Promise<void> {
     const result = patchOf(rule, draft);
     if (!result.ok) {
       problem = result.reason === 'json' ? 'edit.bad_json' : 'edit.bad_title';
@@ -37,23 +38,33 @@
     }
     problem = null;
     sending = true;
-    const outcome = await app.write([setOp(rule.id, result.patch, rule.etag)]).finally(() => (sending = false));
+    const id = rule.id;
+    // The tag of the rule as the page has it once a write on its way is done; nothing when the editor shows another rule.
+    const outcome = await app
+      .write(() => (rule.id === id ? [setOp(id, result.patch, rule.etag)] : null))
+      .finally(() => (sending = false));
     if (outcome && outcome.saved > 0 && outcome.conflicts.length === 0 && outcome.failures.length === 0) onclose();
   }
 
-  async function move(): Promise<void> {
+  async function moveNow(): Promise<void> {
     const target = moveTo.trim();
     if (target === '') return;
-    const outcome = await app.write([moveOp(rule.id, moveWhere === 'after' ? { after: target } : { before: target })]);
+    const op = moveOp(rule.id, moveWhere === 'after' ? { after: target } : { before: target });
+    const outcome = await app.write(() => [op]);
     if (outcome && outcome.saved > 0 && outcome.conflicts.length === 0 && outcome.failures.length === 0) onclose();
   }
 
-  async function retire(): Promise<void> {
-    const outcome = await app.write([
-      retireOp(rule.id, rule.etag, { replaced_by: replacedBy.trim(), reason: reason.trim() }),
-    ]);
+  async function retireNow(): Promise<void> {
+    const id = rule.id;
+    const fields = { replaced_by: replacedBy.trim(), reason: reason.trim() };
+    const outcome = await app.write(() => (rule.id === id ? [retireOp(id, rule.etag, fields)] : null));
     if (outcome && outcome.saved > 0 && outcome.conflicts.length === 0 && outcome.failures.length === 0) onclose();
   }
+
+  // One click is one request: a second one while it is on its way does nothing (a write of another waits for it).
+  const save = single(saveNow);
+  const move = single(moveNow);
+  const retire = single(retireNow);
 </script>
 
 <form

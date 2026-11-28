@@ -8,6 +8,7 @@
   import { cellsOf, groupsOf, NONE, type Cell, type Group } from 'appkit-ui/groups';
   import { tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
+  import { single } from '../lib/single';
   import { focusFirstInvalid } from '../lib/formErrors';
   import { translate, type Key } from '../lib/i18n';
   import {
@@ -93,7 +94,10 @@
     if (app.viewsState === 'ready' && views.length === 0) newOpen = true;
   });
 
-  async function make(): Promise<void> {
+  /** The saved view `id` as the page has it once a write on its way is done (its tag may have moved); `null` when gone. */
+  const savedView = (id: string): SavedView | null => views.find((v) => v.id === id) ?? null;
+
+  async function makeNow(): Promise<void> {
     titleError = title.trim() === '';
     if (titleError) {
       void tick().then(() => focusFirstInvalid(newForm));
@@ -108,7 +112,7 @@
       select: EVERY,
     };
     sending = 'make';
-    const outcome = await app.write([viewSaveOp(def)]).finally(() => (sending = null));
+    const outcome = await app.write(() => [viewSaveOp(def)]).finally(() => (sending = null));
     if (outcome && outcome.saved > 0) {
       // The engine named the file (a title that is taken gets -2, -3): the view it made is the one shown.
       app.viewId = outcome.ids[0] ?? null;
@@ -117,17 +121,17 @@
   }
 
   /** The view opened from the context menu becomes a file of the vault, and is shown as that. */
-  async function saveTransient(): Promise<void> {
+  async function saveTransientNow(): Promise<void> {
     const def = app.transientView;
     if (!def) return;
-    const outcome = await app.write([viewSaveOp(def)]);
+    const outcome = await app.write(() => [viewSaveOp(def)]);
     if (outcome && outcome.saved > 0) {
       app.transientView = null;
       app.viewId = outcome.ids[0] ?? null;
     }
   }
 
-  async function rename(): Promise<void> {
+  async function renameNow(): Promise<void> {
     if (!current) return;
     renameError = renaming.trim() === '';
     if (renameError) {
@@ -136,24 +140,41 @@
     }
     if (renaming.trim() === current.title) return;
     sending = 'rename';
+    const id = current.id;
     const outcome = await app
-      .write([viewSaveOp({ ...defOf(current), title: renaming.trim() }, current.id, current.etag)])
+      .write(() => {
+        const view = savedView(id);
+        return view ? [viewSaveOp({ ...defOf(view), title: renaming.trim() }, view.id, view.etag)] : null;
+      })
       .finally(() => (sending = null));
     if (outcome && outcome.saved > 0) renaming = '';
   }
 
-  async function remove(): Promise<void> {
+  async function removeNow(): Promise<void> {
     if (!current) return;
     confirmDelete = false;
-    const outcome = await app.write([viewDeleteOp(current.id, current.etag)]);
-    if (outcome && outcome.saved > 0) app.viewId = null;
+    const id = current.id;
+    const outcome = await app.write(() => {
+      const view = savedView(id);
+      return view ? [viewDeleteOp(view.id, view.etag)] : null;
+    });
+    if (outcome && outcome.saved > 0 && app.viewId === id) app.viewId = null;
   }
 
   /** A group of the list folded or opened: kept in the file of the view, like every other part of it. */
   function toggle(value: string): void {
     if (!current) return;
-    const collapsed = current.collapsed.includes(value) ? current.collapsed.filter((v) => v !== value) : [...current.collapsed, value];
-    void app.write([viewSaveOp({ ...defOf(current), collapsed }, current.id, current.etag)], { undoable: false });
+    // Made from the view as it is once a write on its way is done: two folds in a row both stay.
+    const id = current.id;
+    void app.write(
+      () => {
+        const view = savedView(id);
+        if (!view) return null;
+        const collapsed = view.collapsed.includes(value) ? view.collapsed.filter((v) => v !== value) : [...view.collapsed, value];
+        return [viewSaveOp({ ...defOf(view), collapsed }, view.id, view.etag)];
+      },
+      { undoable: false },
+    );
   }
 
   // -- a drop writes the field --
@@ -175,7 +196,7 @@
    */
   async function drop(id: string, where: () => { from: string; to: string } | null): Promise<void> {
     let refusal = null as Refusal | null;
-    await app.writeNext(() => {
+    await app.write(() => {
       const item = itemOf(id);
       const at = where();
       if (!item || !first || !at) return null;
@@ -224,7 +245,7 @@
   async function dropCell(id: string, from: Cell, to: Cell): Promise<void> {
     // As `drop`: a move asked for while a write is on its way waits for it.
     let refusal = null as Refusal | null;
-    await app.writeNext(() => {
+    await app.write(() => {
       const item = itemOf(id);
       if (!item || !first || !second) return null;
       const d = cellDropOp(item, first, second, from, to);
@@ -253,6 +274,12 @@
   const rowLabel = (value: string) => valueLabel(first, value);
   const columnLabel = (value: string) => valueLabel(second, value);
   const countOfCell = (cell: Cell) => cells.find((c) => c.row === cell.row && c.column === cell.column)?.items.length ?? 0;
+
+  // One click is one request: a second one while it is on its way does nothing (a write of another waits for it).
+  const make = single(makeNow);
+  const saveTransient = single(saveTransientNow);
+  const rename = single(renameNow);
+  const remove = single(removeNow);
 </script>
 
 {#snippet rule(item: Item, group: Group<Item>)}

@@ -640,14 +640,26 @@ describe('writing', () => {
     const first = s.app.write([critical]);
     expect(s.app.writing).toBe(true);
     const seen: boolean[] = [];
-    const second = s.app.writeNext(() => (seen.push(s.app.writing), [back]));
-    const third = s.app.writeNext(() => (seen.push(s.app.writing), [critical]));
-    const fourth = s.app.writeNext(() => null);
+    const second = s.app.write(() => (seen.push(s.app.writing), [back]));
+    const third = s.app.write(() => (seen.push(s.app.writing), [critical]));
+    const fourth = s.app.write(() => null);
     const outcomes = await Promise.all([first, second, third, fourth]);
     expect(s.fake.opsRequests.map((r) => r.ops)).toEqual([[critical], [back], [critical]]);
     expect(outcomes.map((o) => o?.saved ?? null)).toEqual([1, 1, 1, null]);
     // Each one is made only when nothing else is on its way.
     expect(seen).toEqual([false, false]);
+    expect(s.app.writing).toBe(false);
+  });
+
+  it('a form sent while another write still reads its result back is sent after it, not dropped', async () => {
+    const s = await ready();
+    const view = { op: 'view_save', def: { title: 'Family', display: 'columns', group_by: 'family', collapsed: [], select: {} } };
+    const first = s.app.write([critical]);
+    expect(s.app.writing).toBe(true);
+    const second = s.app.write([view]);
+    const outcomes = await Promise.all([first, second]);
+    expect(s.fake.opsRequests.map((r) => r.ops)).toEqual([[critical], [view]]);
+    expect(outcomes[1]).not.toBeNull();
     expect(s.app.writing).toBe(false);
   });
 
@@ -726,9 +738,11 @@ describe('writing', () => {
     const s = await ready();
     expect(await s.app.write([])).toBeNull();
     const first = s.app.write([critical]);
-    expect(await s.app.write([critical])).toBeNull();
-    await first;
+    const second = s.app.write([critical]);
+    // The second waits for the first: one request on its way at a time.
     expect(s.fake.opsRequests).toHaveLength(1);
+    await Promise.all([first, second]);
+    expect(s.fake.opsRequests).toHaveLength(2);
     const cold = setup(false);
     expect(await cold.app.write([critical])).toBeNull();
     expect(cold.fake.opsRequests).toHaveLength(0);

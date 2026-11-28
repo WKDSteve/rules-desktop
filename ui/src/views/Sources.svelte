@@ -30,6 +30,7 @@
   import type { ClassChange, DataClass } from '../lib/api';
   import { contextTarget } from 'appkit-ui/contextmenu';
   import type { App } from '../lib/app.svelte';
+  import { single } from '../lib/single';
   import { selectionTarget } from '../lib/context';
   import { focusFirstInvalid } from '../lib/formErrors';
   import { translate, type Key } from '../lib/i18n';
@@ -76,7 +77,7 @@
     return (doc?.files ?? []).filter((f) => f.path.startsWith(`${name}/`)).length;
   }
 
-  async function makeRuleset(): Promise<void> {
+  async function makeRulesetNow(): Promise<void> {
     const name = newRuleset.trim();
     rulesetError = name === '';
     if (rulesetError) {
@@ -115,6 +116,9 @@
     if (!change) return '';
     return 'key' in change ? change.key : t('classes.default');
   }
+
+  // One click is one request: a second one while it is on its way does nothing (a write of another waits for it).
+  const makeRuleset = single(makeRulesetNow);
 </script>
 
 <section aria-labelledby="src-h">
