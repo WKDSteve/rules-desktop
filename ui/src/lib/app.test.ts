@@ -13,6 +13,7 @@ import {
   SEARCH_RETRIES,
   SEARCH_RETRY_MS,
   TOKEN_KEY,
+  WRITE_TIMEOUT_MS,
 } from './app.svelte';
 import { snapshotDoc } from './fixtures';
 import type { Conflict } from './write';
@@ -661,6 +662,63 @@ describe('writing', () => {
     expect(s.fake.opsRequests.map((r) => r.ops)).toEqual([[critical], [view]]);
     expect(outcomes[1]).not.toBeNull();
     expect(s.app.writing).toBe(false);
+  });
+
+  it('a write the hub never answers is given up after WRITE_TIMEOUT_MS: said, the state read again, writing over', async () => {
+    const s = await ready();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      s.fake.opsHang = true;
+      const snapshots = s.fake.count('/api/rules/snapshot');
+      const first = s.app.write([critical]);
+      await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - 1);
+      expect(s.app.writing).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await first).toBeNull();
+      expect(s.app.writing).toBe(false);
+      expect(s.app.notice).toEqual({ key: 'write.timeout' });
+      await vi.waitFor(() => expect(s.fake.count('/api/rules/snapshot')).toBe(snapshots + 1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the limit is only for the answer of the hub: reading the state back after it runs with no limit left', async () => {
+    const s = await ready();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // The views are read back after a view was written: the limit of the write must be gone by then (a slow read
+      // back that failed after it would otherwise be said to be a hub that did not answer).
+      const pending: number[] = [];
+      const answer = s.fake.viewsAnswer;
+      s.fake.viewsAnswer = () => (pending.push(vi.getTimerCount()), answer());
+      const view = { op: 'view_save', def: { title: 'Family', display: 'columns', group_by: 'family', collapsed: [], select: {} } };
+      expect(await s.app.write([view])).not.toBeNull();
+      expect(pending.length).toBeGreaterThan(0);
+      expect(pending).toEqual(pending.map(() => 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the writes behind a write the hub never answers go out once it is given up', async () => {
+    const s = await ready();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      s.fake.opsHang = true;
+      const back = { op: 'set', id: 'DEP-01', patch: { severity: 'recommended' }, if_match: 'sha256:after1' };
+      const first = s.app.write([critical]);
+      const second = s.app.write(() => [back]);
+      await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - 1);
+      expect(s.fake.opsRequests).toHaveLength(1);
+      s.fake.opsHang = false;
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await first).toBeNull();
+      expect((await second)?.saved).toBe(1);
+      expect(s.fake.opsRequests.map((r) => r.ops)).toEqual([[critical], [back]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks the hub for the state it has after a write, and for the open rule again', async () => {

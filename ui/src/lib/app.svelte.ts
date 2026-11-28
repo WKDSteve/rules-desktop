@@ -121,6 +121,13 @@ export const PREF_KEYS = {
   conflictMode: 'rules-desktop.conflict-mode',
 } as const;
 
+/**
+ * How long the page waits for the answer to a write. Every later write waits for the one on its way (`App.write`),
+ * so a request the hub never answers would hold them all: after this the page stops waiting, says so and reads the
+ * state again. A write of the engine takes well under a second; a slow disk or a large vault a few seconds.
+ */
+export const WRITE_TIMEOUT_MS = 60_000;
+
 /** The pause before the text of the rules is searched for the words typed, and the fewest letters searched for. */
 export const SEARCH_DELAY_MS = 200;
 export const MIN_QUERY_CHARS = 2;
@@ -1074,14 +1081,23 @@ export class App {
   private async send(ops: Op[], options: { dryRun?: boolean; undoable?: boolean }): Promise<Outcome | null> {
     const dryRun = options.dryRun === true;
     this.writing = true;
+    // A plain timer rather than AbortSignal.timeout: the tests move it with fake timers, which cannot reach the timer
+    // behind AbortSignal.timeout.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), WRITE_TIMEOUT_MS);
     try {
       this.opCount += 1;
-      const result = await this.env.hub.ops({
-        schema: 1,
-        client_op_id: clientOpId(this.env.now(), this.opCount),
-        dry_run: dryRun,
-        ops,
-      });
+      const result = await this.env.hub.ops(
+        {
+          schema: 1,
+          client_op_id: clientOpId(this.env.now(), this.opCount),
+          dry_run: dryRun,
+          ops,
+        },
+        abort.signal,
+      );
+      // The hub answered: what follows (reading the state back) is not the wait the limit is for.
+      clearTimeout(timer);
       const outcome = summarize(ops, result);
       if (dryRun) return outcome;
       this.reportWrite(outcome, options.undoable !== false);
@@ -1096,12 +1112,19 @@ export class App {
       return outcome;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null;
+      if (abort.signal.aborted) {
+        // The hub may still have written it: the state is read again (not awaited, so the writes behind it go on).
+        this.notice = { key: 'write.timeout' };
+        void this.refresh();
+        return null;
+      }
       const key = error instanceof ApiError ? WRITE_KEYS[error.code] : undefined;
       this.notice = key
         ? { key }
         : { key: 'write.failed', params: { message: error instanceof Error ? error.message : 'failed' } };
       return null;
     } finally {
+      clearTimeout(timer);
       this.writing = false;
     }
   }

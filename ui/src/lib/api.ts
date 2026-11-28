@@ -118,10 +118,11 @@ export class Hub extends HubClient<Snapshot> {
   /**
    * Ask the engine to change rules (`rules-ops/1`) through the hub. A refusal of the whole request is an
    * `ApiError` (`write_refused` for a rule set without a class, `bad_request`, `rate_limited` ...); a part that
-   * failed is told per operation in the document, which the page reads (`write.ts`).
+   * failed is told per operation in the document, which the page reads (`write.ts`). `signal` ends the wait for the
+   * answer (an `AbortError`).
    */
-  async ops(request: OpsRequest): Promise<Result> {
-    return this.postJson<Result>(`${API}/ops`, request);
+  async ops(request: OpsRequest, signal?: AbortSignal): Promise<Result> {
+    return this.postJson<Result>(`${API}/ops`, request, signal);
   }
 
   /**

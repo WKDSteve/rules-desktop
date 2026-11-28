@@ -58,6 +58,8 @@ export class FakeHub {
     status: 200,
     body: { ok: true },
   });
+  /** `ops` never answers while this is true (as a hub that hangs); the request ends only when the page aborts it. */
+  opsHang = false;
   /** The requests of `ops` the hub was sent, as parsed. */
   opsRequests: { dry_run: boolean; ops: Record<string, unknown>[] }[] = [];
   /** What `ops` answers for a request: a status and a document (default: every operation changed its rule). */
@@ -177,6 +179,11 @@ export class FakeHub {
       case '/api/rules/ops': {
         const request = JSON.parse(String(init.body)) as (typeof this.opsRequests)[number];
         this.opsRequests.push(request);
+        if (this.opsHang) {
+          return new Promise<Response>((_, reject) =>
+            init.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError'))),
+          );
+        }
         const answer = this.opsAnswer(request);
         return json(answer.body, answer.status);
       }
