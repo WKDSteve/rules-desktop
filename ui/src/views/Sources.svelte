@@ -86,7 +86,8 @@
     }
     sending = 'ruleset';
     try {
-      if (await app.makeRuleset(name)) newRuleset = '';
+      // Emptied only when nothing was typed meanwhile.
+      if ((await app.makeRuleset(name)) && newRuleset.trim() === name) newRuleset = '';
     } finally {
       sending = null;
     }

@@ -686,6 +686,87 @@ test('a waiver is made, renewed, taken back and removed in the project of the de
   expect(readFileSync(file, 'utf8')).toBe('{}\n');
 });
 
+/** Holds the next write of the page on its way until `release` is called; later writes pass. */
+async function holdNextWrite(page: Page): Promise<{ held: () => boolean; release: () => void }> {
+  let open: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  let held = false;
+  await page.route('**/api/rules/ops', async (route) => {
+    if (!held) {
+      held = true;
+      await gate;
+    }
+    // Handed on (to an older hold or to the hub); the route stays, a later write just passes it.
+    await route.fallback();
+  });
+  return {
+    held: () => held,
+    release: () => open(),
+  };
+}
+
+test('a form sent while another write is on its way sends what it said at the click, and keeps what was typed since', async ({
+  page,
+}) => {
+  // Two flows, each with a write held on its way.
+  test.slow();
+  await pair(page);
+
+  // Waivers: a waiver sent while the removal of another is on its way waits for it; its reason is the one of the
+  // click, not the one typed meanwhile, and what was typed meanwhile stays in the form.
+  const file = join(state().config, '..', 'project', '.rules-waivers.json');
+  await page.keyboard.press('g');
+  await page.keyboard.press('w');
+  await expect(page.getByText('No waiver in this project.')).toBeVisible();
+  await page.getByLabel('Rule', { exact: true }).fill('WR-01');
+  await page.getByLabel('Reason', { exact: true }).fill('first');
+  await page.getByRole('button', { name: 'Waive', exact: true }).click();
+  await expect(page.locator('tr#waiver-WR-01')).toBeVisible();
+  const gate = await holdNextWrite(page);
+  await page.locator('tr#waiver-WR-01').getByRole('button', { name: 'Remove' }).click();
+  await expect.poll(gate.held).toBe(true);
+  await page.getByLabel('Rule', { exact: true }).fill('WR-02');
+  await page.getByLabel('Reason', { exact: true }).fill('second at the click');
+  await page.getByRole('button', { name: 'Waive', exact: true }).click();
+  await page.getByLabel('Reason', { exact: true }).fill('typed later');
+  gate.release();
+  await expect(page.locator('tr#waiver-WR-02')).toBeVisible();
+  await expect(page.locator('tr#waiver-WR-01')).toBeHidden();
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'WR-02': 'second at the click' });
+  await expect(page.getByLabel('Reason', { exact: true })).toHaveValue('typed later');
+  await page.locator('tr#waiver-WR-02').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('No waiver in this project.')).toBeVisible();
+  expect(readFileSync(file, 'utf8')).toBe('{}\n');
+  await page.getByLabel('Reason', { exact: true }).fill('');
+
+  // Views: a rename asked for while a fold is on its way writes the title of the click.
+  const views = join(state().vault, 'views', 'gate-e2e.md');
+  // The focus is still in a field of the waivers: the link, not the keys.
+  await page.getByRole('navigation').getByRole('link', { name: 'Views', exact: true }).click();
+  const tab = page.getByRole('region', { name: 'Views', exact: true });
+  await openNewView(tab);
+  await tab.getByLabel('Title', { exact: true }).fill('Gate e2e');
+  await tab.getByLabel('Drawn as').selectOption('list');
+  await tab.getByLabel('Grouped by').selectOption('severity');
+  await tab.getByRole('button', { name: 'Make the view' }).click();
+  await expect.poll(() => existsSync(views)).toBe(true);
+  await expect(tab.getByLabel('View', { exact: true })).toHaveValue('gate-e2e');
+  const fold = await holdNextWrite(page);
+  await tab.getByRole('button', { name: /^critical/, expanded: true }).click();
+  await expect.poll(fold.held).toBe(true);
+  await tab.getByLabel('New title').fill('Held e2e');
+  await tab.getByRole('button', { name: 'Rename', exact: true }).click();
+  await tab.getByLabel('New title').fill('Typed later');
+  fold.release();
+  await expect.poll(() => readFileSync(views, 'utf8')).toMatch(/^title: Held e2e$/m);
+  expect(readFileSync(views, 'utf8')).toMatch(/collapsed/);
+  await expect(tab.getByLabel('New title')).toHaveValue('Typed later');
+  await tab.getByLabel('New title').fill('');
+  await tab.getByRole('button', { name: 'Delete the view' }).click();
+  await tab.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => existsSync(views)).toBe(false);
+});
+
 test('a class is set, a change that releases more is asked first, and only sources.json moves', async ({ page }) => {
   await pair(page);
   const file = join(state().config, 'sources.json');

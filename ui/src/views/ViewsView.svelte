@@ -116,7 +116,8 @@
     if (outcome && outcome.saved > 0) {
       // The engine named the file (a title that is taken gets -2, -3): the view it made is the one shown.
       app.viewId = outcome.ids[0] ?? null;
-      title = '';
+      // Emptied only when nothing was typed meanwhile.
+      if (title.trim() === def.title) title = '';
     }
   }
 
@@ -141,13 +142,17 @@
     if (renaming.trim() === current.title) return;
     sending = 'rename';
     const id = current.id;
+    // The title of the click; only the tag of the view is read after a write on its way.
+    const sent = renaming;
+    const newTitle = renaming.trim();
     const outcome = await app
       .write(() => {
         const view = savedView(id);
-        return view ? [viewSaveOp({ ...defOf(view), title: renaming.trim() }, view.id, view.etag)] : null;
+        return view ? [viewSaveOp({ ...defOf(view), title: newTitle }, view.id, view.etag)] : null;
       })
       .finally(() => (sending = null));
-    if (outcome && outcome.saved > 0) renaming = '';
+    // Emptied only when nothing was typed meanwhile.
+    if (outcome && outcome.saved > 0 && renaming === sent) renaming = '';
   }
 
   async function removeNow(): Promise<void> {

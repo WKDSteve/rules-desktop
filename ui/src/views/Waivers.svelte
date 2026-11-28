@@ -71,11 +71,14 @@
       .split('\n')
       .map((p) => p.trim())
       .filter((p) => p !== '');
+    // What was sent is what the form said at the click; only the tag is read after a write on its way.
+    const sent = { id, reason, expires, paths };
+    const waiver = { id: id.trim(), reason: reason.trim(), expires: expires.trim(), paths: list };
     sending = true;
-    const outcome = await app
-      .write(withTag((etag) => waiveOp({ id: id.trim(), reason: reason.trim(), expires: expires.trim(), paths: list }, etag)))
-      .finally(() => (sending = false));
-    if (outcome && outcome.saved > 0 && outcome.failures.length === 0 && outcome.conflicts.length === 0) {
+    const outcome = await app.write(withTag((etag) => waiveOp(waiver, etag))).finally(() => (sending = false));
+    // Emptied only when nothing was typed meanwhile: that is the next waiver, not this one.
+    const same = id === sent.id && reason === sent.reason && expires === sent.expires && paths === sent.paths;
+    if (same && outcome && outcome.saved > 0 && outcome.failures.length === 0 && outcome.conflicts.length === 0) {
       id = reason = expires = paths = '';
     }
   }
