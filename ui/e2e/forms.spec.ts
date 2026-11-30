@@ -116,7 +116,8 @@ test('Escape in New rule asks while something is typed, keeps it on "Keep editin
   await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Discard' }).click();
   await expect(dialog).toHaveCount(0);
-  expect(await asksBeforeLeaving(page)).toBe(false);
+  // The guard is dropped after the dialog leaves the page, not with it: ask until it is gone.
+  await expect.poll(() => asksBeforeLeaving(page)).toBe(false);
 });
 
 test('a waiver that is typed and not written makes the tab ask before it is left, an empty form does not', async ({ page }) => {
