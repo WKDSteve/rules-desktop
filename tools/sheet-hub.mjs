@@ -19,6 +19,14 @@ if (!process.env.RULES_ENGINE_DIR || !process.env.LIB_NVIM_DIR) {
 const exe = resolve('target', 'debug', process.platform === 'win32' ? 'rules-hub.exe' : 'rules-hub');
 const vault = join(folder, 'vault');
 cpSync(resolve('crates', 'rules-hub', 'tests', 'fixtures', 'vault'), vault, { recursive: true });
+// One rule the page may write (one file per rule, as ui/e2e/hub.ts adds them): the rule sets of the fixture keep many
+// rules in one document, and the editor of a rule opens only for a rule in a file of its own.
+const gamma = join(vault, 'rulesets', 'gamma', '_rules', 'WR');
+mkdirSync(gamma, { recursive: true });
+writeFileSync(
+  join(gamma, 'WR-01.md'),
+  ['---', 'id: WR-01', 'severity: recommended', 'family: WR', '---', '', '#### `WR-01` — first writable', '', '```rule', 'id = "WR-01",', '```', '', 'The text of WR-01.', '', '---', ''].join('\n'),
+);
 const config = join(folder, 'config');
 const project = join(folder, 'project');
 for (const dir of [config, project]) mkdirSync(dir, { recursive: true });
