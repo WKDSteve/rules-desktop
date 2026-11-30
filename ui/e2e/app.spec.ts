@@ -978,6 +978,29 @@ test('a family opened as a view from its context menu shows its rules grouped, w
   rmSync(file, { force: true });
 });
 
+test('Tab out of the context menu of a family closes it and moves on in the page from its trigger', async ({ page }) => {
+  // Red with the kit up to v0.92.1: the focus fell to the body. Fixed in appkit@35d219e (v0.92.2).
+  await pair(page);
+  await view(page, 'Families');
+  // The first family: the button of the next one follows it (after the last one, Tab may leave the page).
+  const trigger = page.getByRole('row').getByRole('button', { name: 'AA', exact: true });
+  await trigger.focus();
+  await trigger.press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Context menu' });
+  await expect(menu).toBeVisible();
+  // The keyboard opened it on its first item.
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu).toHaveCount(0);
+  // The focus is past the trigger in the order of the page: not in the menu, not lost, not before it.
+  const after = await trigger.evaluate((from) => {
+    const now = document.activeElement;
+    if (!now || now === document.body) return 'lost';
+    return from.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before';
+  });
+  expect(after).toBe('after');
+});
+
 test('a rule set is made, moved to the archive and brought back, and nothing is deleted', async ({ page }) => {
   await pair(page);
   const vault = state().vault;
