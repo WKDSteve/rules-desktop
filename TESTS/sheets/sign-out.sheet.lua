@@ -15,8 +15,15 @@ return {
   steps = {
     { scheme = "light" },
     { open = "${link}", note = "the pairing link the hub printed" },
-    { wait = "document.querySelector('header button.sign-out') !== null && document.querySelector('nav') !== null", timeout = 20000, note = "paired: the views and the button are there" },
-    { expect = "/^[0-9a-f]{64}$/.test(sessionStorage.getItem('rules-desktop.session') ?? '')", note = "the tab holds a session" },
+    {
+      wait = "document.querySelector('header button.sign-out') !== null && document.querySelector('nav') !== null",
+      timeout = 20000,
+      note = "paired: the views and the button are there",
+    },
+    {
+      expect = "/^[0-9a-f]{64}$/.test(sessionStorage.getItem('rules-desktop.session') ?? '')",
+      note = "the tab holds a session",
+    },
     { shot = "bar-light" },
     { scheme = "dark" },
     { shot = "bar-dark" },
@@ -24,13 +31,22 @@ return {
     { expect = "document.querySelector('header button.sign-out').matches(':hover')" },
     { shot = "hover-dark" },
     { click = "header button.sign-out", note = "the person signs out" },
-    { wait = "document.querySelector('header button.sign-out') === null && document.querySelector('section.state') !== null", timeout = 10000, note = "the page says it has no session" },
+    {
+      wait = "document.querySelector('header button.sign-out') === null"
+        .. " && document.querySelector('section.state') !== null",
+      timeout = 10000,
+      note = "the page says it has no session",
+    },
     { expect = "sessionStorage.getItem('rules-desktop.session') === null", note = "the token is gone from the tab" },
-    { expect = "document.querySelector('nav') === null", note = "the views are gone: nothing of the rule sets is shown" },
+    {
+      expect = "document.querySelector('nav') === null",
+      note = "the views are gone: nothing of the rule sets is shown",
+    },
     { shot = "signed-out" },
   },
   judge = {
-    "Sign out sits at the right end of the bar, is readable in the light and the dark scheme, and its border shows against the bar",
+    "Sign out sits at the right end of the bar, is readable in the light and the dark scheme,"
+      .. " and its border shows against the bar",
     "After the click the page says it is not paired and shows nothing of the rule sets",
   },
 }
