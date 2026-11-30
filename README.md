@@ -132,7 +132,7 @@ There are two channels, and both carry an install script that installs exactly t
 - **The rolling build** (the pre-release `latest`): the newest green commit of `main`, rebuilt after every CI run,
   for trying what is new and not for anything that matters.
 
-Both carry Windows (x86-64), Linux (x86-64) and macOS (Apple silicon, experimental): Windows builds on the
+Both carry Windows (x86-64), Linux (x86-64) and macOS (Apple silicon): Windows builds on the
 maintainer's self-hosted Windows runner, Linux and macOS on GitHub-hosted runners (see
 [docs/RELEASING.md](docs/RELEASING.md)).
 
@@ -147,8 +147,8 @@ curl -fsSL https://github.com/WKDSteve/rules-desktop/releases/download/latest/in
 The script takes the archive of your system (`rules-hub-x86_64-unknown-linux-gnu.tar.gz` or
 `rules-hub-aarch64-apple-darwin.tar.gz` on `latest`, `rules-hub-<version>-<triple>.tar.gz` in a release); run it
 again to update, `uninstall.sh` of the same page removes it (`sh uninstall.sh [--purge-settings]`). Linux is built on
-x86-64 (ubuntu 22.04); the macOS build (Apple silicon) is experimental: the CI builds, installs and uninstalls it, but
-it has not been started on a real Mac.
+x86-64 (ubuntu 22.04); the macOS build (Apple silicon) is required like the others: the CI builds, installs and
+uninstalls it, but it has not been started on a real Mac.
 
 **Windows:** the scripts need no administrator rights and install for one user, so they also work where SmartScreen stops a
 downloaded program. Run them in your own terminal (not elevated, not from inside a program that sandboxes AppData).
