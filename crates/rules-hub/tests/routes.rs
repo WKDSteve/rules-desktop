@@ -466,6 +466,13 @@ async fn an_id_that_is_not_in_the_snapshot_never_reaches_the_engine() {
 async fn a_query_that_is_no_id_is_refused_before_anything_is_asked() {
     let engine = FakeEngine::new();
     let hub = start(&engine).await;
+    // The search indexer asks for the first snapshot itself (appkit-hub, since v0.90.0); wait for
+    // that one read so that any further read below is one a refused query caused.
+    let end = std::time::Instant::now() + Duration::from_secs(15);
+    while engine.count("snapshot") == 0 {
+        assert!(std::time::Instant::now() < end, "no snapshot was asked");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     let long = "A".repeat(rules_hub::MAX_ID_BYTES + 1);
     for query in [
         String::new(),
@@ -485,7 +492,7 @@ async fn a_query_that_is_no_id_is_refused_before_anything_is_asked() {
     assert_eq!(engine.count("rule"), 0);
     assert_eq!(
         engine.count("snapshot"),
-        0,
+        1,
         "refused before the snapshot is read"
     );
 }
