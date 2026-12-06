@@ -9,10 +9,25 @@
 -- machine, the engine as the machine finds it: RULES_ENGINE_DIR, else the rules.nvim checkout): not in `full`; run it
 -- by name (`--profile=browser`). A worktree has no `target/` and no `node_modules`: start the run with
 -- CARGO_TARGET_DIR set to the target of the main checkout (cargo locks it), pnpm links from its store. cargo and node
--- live on Windows, not in WSL2: start a quick run with `--no-wsl`.
+-- live on Windows, not in WSL2: start a quick run with `--no-wsl`. ui/e2e/hub.ts starts target/debug/rules-hub of the
+-- tree: `stage` copies it there from CARGO_TARGET_DIR (one program, not a second build of the workspace).
 
 -- On Windows pnpm is a shell script libuv cannot spawn, so the step starts the pnpm.cmd shim; elsewhere it is `pnpm`.
-local pnpm = package.config:sub(1, 1) == "\\" and "pnpm.cmd" or "pnpm"
+local windows = package.config:sub(1, 1) == "\\"
+local pnpm = windows and "pnpm.cmd" or "pnpm"
+
+-- the programs named after the code, from CARGO_TARGET_DIR/debug to target/debug of the tree; without the variable
+-- cargo built into target/ already
+local stage = table.concat({
+  "import os, pathlib, shutil, sys",
+  "built = os.environ.get('CARGO_TARGET_DIR')",
+  "for name in sys.argv[1:] if built else []:",
+  "    src, dst = pathlib.Path(built, 'debug', name), pathlib.Path('target', 'debug', name)",
+  "    if src.resolve() != dst.resolve():",
+  "        dst.parent.mkdir(parents=True, exist_ok=True)",
+  "        shutil.copy2(src, dst)",
+  "        print(f'{src} -> {dst}')",
+}, "\n")
 
 return {
   ci = {
@@ -29,7 +44,7 @@ return {
         "ui-test",
       },
       full = { "quick", "ui-build", "clippy", "rust-test" },
-      browser = { "ui-install", "ui-build", "e2e" },
+      browser = { "ui-install", "ui-build", "build", "stage", "e2e" },
     },
     steps = {
       fmt = { run = { "cargo", "fmt", "--all", "--check" } },
@@ -52,6 +67,8 @@ return {
         timeout = "40m",
       },
       ["rust-test"] = { run = { "cargo", "test", "--workspace", "--locked" }, timeout = "40m" },
+      build = { run = { "cargo", "build", "-p", "rules-hub", "--locked" }, timeout = "30m" },
+      stage = { run = { "python", "-c", stage, windows and "rules-hub.exe" or "rules-hub" }, timeout = "2m" },
       e2e = { run = { pnpm, "--dir", "ui", "e2e" }, timeout = "30m" },
     },
   },
