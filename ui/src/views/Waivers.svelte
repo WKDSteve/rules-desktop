@@ -6,12 +6,12 @@
   import { tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import { single } from '../lib/single';
-  import { focusFirstInvalid } from '../lib/formErrors';
+  import { focusFirstInvalid } from 'appkit-ui/formErrors';
   import { translate, type Key } from '../lib/i18n';
   import { shownText } from '../lib/ruletext';
-  import { warnBeforeUnload } from '../lib/unsaved';
+  import { warnBeforeUnload } from 'appkit-ui/unsaved';
   import { removeOp, renewOp, waiveOp, type Op } from '../lib/write';
-  import FieldError from './FieldError.svelte';
+  import FieldError from 'appkit-ui/FieldError.svelte';
 
   let { app }: { app: App } = $props();
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);

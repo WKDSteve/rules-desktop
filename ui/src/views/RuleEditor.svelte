@@ -7,7 +7,7 @@
   import { single } from '../lib/single';
   import { draftOf, patchOf, unchanged, type Body, type Draft } from '../lib/edit';
   import { translate, type Key } from '../lib/i18n';
-  import { warnBeforeUnload } from '../lib/unsaved';
+  import { warnBeforeUnload } from 'appkit-ui/unsaved';
   import { moveOp, retireOp, setOp } from '../lib/write';
 
   let { app, rule, onclose }: { app: App; rule: Body; onclose: () => void } = $props();

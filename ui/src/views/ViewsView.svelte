@@ -9,7 +9,7 @@
   import { tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import { single } from '../lib/single';
-  import { focusFirstInvalid } from '../lib/formErrors';
+  import { focusFirstInvalid } from 'appkit-ui/formErrors';
   import { translate, type Key } from '../lib/i18n';
   import {
     cellDropOp,
@@ -31,7 +31,7 @@
     type ViewDef,
   } from '../lib/views';
   import { neighbourCell, neighbourGroup } from 'appkit-ui/groups';
-  import FieldError from './FieldError.svelte';
+  import FieldError from 'appkit-ui/FieldError.svelte';
 
   let { app }: { app: App } = $props();
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);

@@ -32,11 +32,11 @@
   import type { App } from '../lib/app.svelte';
   import { single } from '../lib/single';
   import { selectionTarget } from '../lib/context';
-  import { focusFirstInvalid } from '../lib/formErrors';
+  import { focusFirstInvalid } from 'appkit-ui/formErrors';
   import { translate, type Key } from '../lib/i18n';
   import { shownText } from '../lib/ruletext';
   import { classLabel } from '../lib/sources';
-  import FieldError from './FieldError.svelte';
+  import FieldError from 'appkit-ui/FieldError.svelte';
 
   let { app }: { app: App } = $props();
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);

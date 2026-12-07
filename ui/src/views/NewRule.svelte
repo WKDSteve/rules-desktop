@@ -9,13 +9,13 @@
   import { single } from '../lib/single';
   import { dataPatch } from '../lib/edit';
   import { floating } from '../lib/floating';
-  import { focusFirstInvalid } from '../lib/formErrors';
+  import { focusFirstInvalid } from 'appkit-ui/formErrors';
   import { translate, type Key } from '../lib/i18n';
-  import { leaveGuard } from '../lib/leaveGuard';
-  import { warnBeforeUnload } from '../lib/unsaved';
+  import { leaveGuard } from 'appkit-ui/leaveGuard';
+  import { warnBeforeUnload } from 'appkit-ui/unsaved';
   import { newOp, type Outcome } from '../lib/write';
-  import FieldError from './FieldError.svelte';
-  import LeaveAsk from './LeaveAsk.svelte';
+  import FieldError from 'appkit-ui/FieldError.svelte';
+  import LeaveAsk from 'appkit-ui/LeaveAsk.svelte';
 
   let { app }: { app: App } = $props();
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);
@@ -172,7 +172,7 @@
     }}
   >
     <h2>{t('new.label')}</h2>
-    {#if leaving}<LeaveAsk {app} ondiscard={() => { leaving = false; dialog?.close(); }} onkeep={() => (leaving = false)} />{/if}
+    {#if leaving}<LeaveAsk confirm={t('leave.confirm')} discard={t('leave.discard')} keep={t('leave.keep')} ondiscard={() => { leaving = false; dialog?.close(); }} onkeep={() => (leaving = false)} />{/if}
     <label data-hint={t('hint.form.new.family')}>
       {t('new.family')}
       <input

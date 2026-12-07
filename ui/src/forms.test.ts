@@ -71,4 +71,31 @@ describe('forms', () => {
       expect(COMPONENTS[file], file).toMatch(/warnBeforeUnload\(\)/);
     }
   });
+
+  it('the form helpers come from the subpaths of the kit, not from a copy or the root of appkit-ui', () => {
+    // The root of appkit-ui pulls markdown-it into the start of the page; a copy in the app drifts from the kit.
+    const helpers: Record<string, RegExp> = {
+      focusFirstInvalid: /import \{[^}]*\bfocusFirstInvalid\b[^}]*\} from 'appkit-ui\/formErrors'/,
+      leaveGuard: /import \{[^}]*\bleaveGuard\b[^}]*\} from 'appkit-ui\/leaveGuard'/,
+      warnBeforeUnload: /import \{[^}]*\bwarnBeforeUnload\b[^}]*\} from 'appkit-ui\/unsaved'/,
+      FieldError: /import FieldError from 'appkit-ui\/FieldError\.svelte'/,
+      LeaveAsk: /import LeaveAsk from 'appkit-ui\/LeaveAsk\.svelte'/,
+    };
+    const used = new Set<string>();
+    for (const [file, source] of Object.entries(COMPONENTS)) {
+      for (const [name, wanted] of Object.entries(helpers)) {
+        if (!new RegExp(`\\b${name}\\b`).test(source)) continue;
+        used.add(name);
+        expect(source, `${file} ${name}`).toMatch(wanted);
+      }
+    }
+    expect([...used].sort()).toEqual(Object.keys(helpers).sort());
+    expect(Object.keys(COMPONENTS).filter((file) => /\/(FieldError|LeaveAsk)\.svelte$/.test(file))).toEqual([]);
+  });
+
+  it('the question before a dialog drops typed text has the words of the app', () => {
+    expect(COMPONENTS['./views/NewRule.svelte']).toMatch(
+      /<LeaveAsk confirm=\{t\('leave\.confirm'\)\} discard=\{t\('leave\.discard'\)\} keep=\{t\('leave\.keep'\)\}/,
+    );
+  });
 });
