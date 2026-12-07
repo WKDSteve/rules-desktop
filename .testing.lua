@@ -36,6 +36,7 @@ return {
       quick = {
         "fmt",
         "tools-test",
+        "tools-node-test",
         "control-chars",
         "process-starts",
         "color-literals",
@@ -49,6 +50,7 @@ return {
     steps = {
       fmt = { run = { "cargo", "fmt", "--all", "--check" } },
       ["tools-test"] = { run = { "python", "-m", "unittest", "discover", "tools" }, timeout = "5m" },
+      ["tools-node-test"] = { run = { "node", "--test", "tools/check-installed-kit.test.mjs" }, timeout = "2m" },
       ["control-chars"] = { run = { "python", "tools/check-control-chars.py" }, timeout = "2m" },
       ["process-starts"] = { run = { "python", "tools/check-process-starts.py" }, timeout = "2m" },
       ["color-literals"] = {

@@ -17,10 +17,16 @@ processes and releasing: [docs/](docs/).
   `tools/check-color-literals.py` refuses literals. No inline script, no `data:` URL (CSP `'self'`).
 - **appkit** is pinned by one tag in `Cargo.toml` and `ui/package.json`; `tools/check-appkit-pin.py` checks both lock
   files. The `github:` dependency needs codeload.github.com for `pnpm install`.
+- **A fresh worktree** has no `ui/node_modules`: run `pnpm --dir ui install --frozen-lockfile` there (pnpm links from
+  its store, seconds), never link the `node_modules` of another checkout (its kit can be older than this pin).
+  `pnpm check`, `test` and `build` stop first when the installed kit is not the one of `ui/pnpm-lock.yaml`
+  (`tools/check-installed-kit.mjs`, also after a pull that raised the pin). `testing ci commit` (`.testing.lua`, step
+  `ui-install`) does the install itself.
 - **Temp folders** in tests come from `Scratch` (Rust) or `ui/e2e/cleanup.ts`, never named by hand.
 - **Checks** (see `.github/workflows/ci.yml`): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets
   --locked -- -D warnings`, `cargo test --workspace --locked`; in `ui/`: `pnpm install --frozen-lockfile`,
   `pnpm check`, `pnpm test`, `pnpm build`, `pnpm e2e`; and `python -m unittest discover tools`,
+  `node --test tools/check-installed-kit.test.mjs`,
   `python tools/check-control-chars.py`, `python tools/check-process-starts.py`, `python tools/check-color-literals.py
   --root ui/src --tokens ui/src/palette.css`. Manual test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim).
 
