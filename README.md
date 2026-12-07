@@ -150,35 +150,34 @@ again to update, `uninstall.sh` of the same page removes it (`sh uninstall.sh [-
 x86-64 (ubuntu 22.04); the macOS build (Apple silicon) is required like the others: the CI builds, installs and
 uninstalls it, but it has not been started on a real Mac.
 
-**Windows:** the scripts need no administrator rights and install for one user, so they also work where SmartScreen stops a
-downloaded program. Run them in your own terminal (not elevated, not from inside a program that sandboxes AppData).
-The repository is public: the script is a plain download, with no GitHub login and no token:
+**Windows:** for one user, without administrator rights, in your own terminal (not elevated, not from inside a
+program that sandboxes AppData). Download, check, install; nothing runs a script from the internet:
 
-```
-# the rolling build (Windows)
-irm https://github.com/WKDSteve/rules-desktop/releases/download/latest/install.ps1 -OutFile $env:TEMP\install.ps1
-& "$env:TEMP\install.ps1"
+1. Download the program and `SHA256SUMS` in the browser: on the
+   [rolling build](https://github.com/WKDSteve/rules-desktop/releases/tag/latest) `rules-hub-windows-x86_64.exe`, in a
+   [release](https://github.com/WKDSteve/rules-desktop/releases) `rules-hub-<version>-x86_64-pc-windows-msvc.zip`
+   (the browser marks both as coming from the internet, so Windows checks them as any download).
+2. Check it in a PowerShell session in the download folder (`$f` is the file you downloaded; a wrong or missing
+   checksum says WRONG):
 
-# a release: the same with the tag in place of latest, e.g. .../releases/download/v0.1.0/install.ps1
-# (once there is a release, .../releases/latest/download/install.ps1 is the newest one)
-```
+   ```powershell
+   $f = 'rules-hub-windows-x86_64.exe'; if ((Get-Content .\SHA256SUMS) -match "^$((Get-FileHash .\$f).Hash)\s+\*?$f$") { 'checksum ok' } else { 'checksum WRONG: delete the file' }
+   ```
 
-`irm -OutFile` leaves no download mark on the file. A script saved from the release page with the browser carries
-one, and PowerShell refuses it as unsigned ("is not digitally signed"): run `Unblock-File` on it first.
+3. Install it from there: `& .\rules-hub-windows-x86_64.exe install` (a release: unpack the zip in the Explorer,
+   then `& .\rules-hub.exe install`); `install --shortcut` adds a link on the desktop.
 
-They download the program of that build, check it against its `SHA256SUMS` (a wrong or missing checksum installs
-nothing), and hand over to `rules-hub install`, which replaces the program in one step and brings a running hub
-back. It ends with the whole call that starts it (`start it: "...\bin\rules-hub.exe" start --open`) and says whether
-that folder is on `PATH` (install does not add it there; the Start menu entry starts it too). The installation that is there is found and replaced, never a second one beside it: the script of `latest` run
-again updates to the newest rolling build, the script of a release run again repairs that release (to update, take
-the script of the newer release, or pass `-Version`/`-Rolling`). To pass arguments, add them to the call:
-`& "$env:TEMP\install.ps1" -InstallArgs '--shortcut'` adds a link. Nothing registers the hub with your login by itself: the Help menu of the page has a switch, as have `rules-hub autostart on|off` and the tile of hub-desktop. All three show the same state: while hub-desktop starts with your login it starts the hub (`start_with_hub`), otherwise the hub's own login entry does.
-`-File FILE` installs from a file you already have, with `-Sums FILE` or `-Sha256 HEX`. Through
-`powershell -File` an array arrives as one string, so a saved `install.ps1` takes one `-InstallArgs` value there; in a
-PowerShell session a list is fine. The install
-scripts are the ones of appkit's [release-kit](https://github.com/WKDSteve/appkit/tree/main/release-kit), stamped
-for this app and the channel when they are attached; `scripts/test-install.*` try the script of the pinned kit
-against the hub in the CI of every commit and in the build of every release.
+`rules-hub install` copies the program to its place in one step and brings a running hub back. It ends with the whole
+call that starts it (`start it: "...\bin\rules-hub.exe" start --open`) and says whether that folder is on `PATH`
+(install does not add it there; the Start menu entry starts it too). The installation that is there is found and
+replaced, never a second one beside it: to update, download the newer program and install it the same way. Nothing
+registers the hub with your login by itself: the Help menu of the page has a switch, as have
+`rules-hub autostart on|off` and the tile of hub-desktop. All three show the same state: while hub-desktop starts with
+your login it starts the hub (`start_with_hub`), otherwise the hub's own login entry does. With the GitHub CLI, check
+the attestation of the file too: `gh attestation verify <file> -R WKDSteve/rules-desktop`. Every build also carries
+the install script of appkit's [release-kit](https://github.com/WKDSteve/appkit/tree/main/release-kit), stamped for
+this app and the channel: it is for build machines (`scripts/test-install.*` try it against the hub in the CI of every
+commit and in the build of every release), not the way a person installs.
 
 **Or build this checkout and install it** (Windows; Rust and Node):
 the same steps as the rolling build, then `rules-hub install` of the program built here. Nothing is downloaded but the packages
