@@ -338,8 +338,8 @@ pub async fn serve(opts: ServeOptions) -> Result<(), String> {
 
     // On the heap: a large future in `serve` overflows the 1 MB stack of the main thread of Windows in a debug build.
     Box::pin(wait_until_over(&running, &dir, &env)).await;
-    registry::remove_record(&dir);
-    registry::remove_secret(&dir);
+    // Only this hub's files: a next hub that a `start` brought up while this one ends has written its own.
+    registry::remove_own(&dir, &record.instance);
     running.shutdown().await;
     Ok(())
 }
