@@ -7,13 +7,14 @@ import 'appkit-ui/tokens.css';
 import './palette.css';
 import 'appkit-ui/base.css';
 import './app.css';
-import { askForSession, shareSession, type ChannelLike } from 'appkit-ui/handoff';
+import { shareSession, type ChannelLike } from 'appkit-ui/handoff';
 import { placeOf } from 'appkit-ui/nav';
 import { takePairingCode } from 'appkit-ui/pair';
 import { installTooltips } from 'appkit-ui/tooltip';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { Hub } from './lib/api';
+import { askSessionOn } from './lib/askSession';
 import { App as AppState, navRoute, routeNav, TOKEN_KEY, type Env } from './lib/app.svelte';
 
 const target = document.getElementById('app');
@@ -43,14 +44,11 @@ const env: Env = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ...(channel
     ? {
-        askSession: (onLate) =>
-          askForSession({
-            channel: channel as ChannelLike,
-            random: () => crypto.getRandomValues(new Uint8Array(16)),
-            setTimeout: (run, ms) => window.setTimeout(run, ms),
-            clearTimeout: (handle) => window.clearTimeout(handle as number),
-            onLate,
-          }),
+        askSession: askSessionOn(channel, {
+          random: () => crypto.getRandomValues(new Uint8Array(16)),
+          setTimeout: (run, ms) => window.setTimeout(run, ms),
+          clearTimeout: (handle) => window.clearTimeout(handle as number),
+        }),
       }
     : {}),
 };

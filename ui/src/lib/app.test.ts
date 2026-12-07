@@ -15,6 +15,7 @@ import {
   TOKEN_KEY,
   WRITE_TIMEOUT_MS,
 } from './app.svelte';
+import { askSessionOn } from './askSession';
 import { snapshotDoc } from './fixtures';
 import type { Conflict } from './write';
 import { CODE, FakeHub, TOKEN, testEnv } from './testhub';
@@ -147,6 +148,51 @@ describe('the session for a new tab', () => {
     b.stop();
     late(TOKEN);
     expect(gone.session.getItem(TOKEN_KEY)).toBeNull();
+  });
+});
+
+describe('the questions for a session on the channel of the page', () => {
+  /** A channel that counts its listeners and keeps what was posted; timers that run at once. */
+  function channelAndHost() {
+    const listeners = new Set<(event: { data: unknown }) => void>();
+    const posted: unknown[] = [];
+    const channel = {
+      postMessage: (message: unknown) => void posted.push(message),
+      addEventListener: (_type: 'message', listener: (event: { data: unknown }) => void) => void listeners.add(listener),
+      removeEventListener: (_type: 'message', listener: (event: { data: unknown }) => void) => void listeners.delete(listener),
+    };
+    let n = 0;
+    const host = {
+      random: () => new Uint8Array(16).fill(++n),
+      setTimeout: (run: () => void) => {
+        queueMicrotask(run);
+        return n;
+      },
+      clearTimeout: () => {},
+    };
+    return { listeners, posted, channel, host };
+  }
+
+  it('a page that asks again and again holds one late listener, and the last question still takes a late answer', async () => {
+    const c = channelAndHost();
+    const s = setup(false);
+    const app = new App({ ...s.env, askSession: askSessionOn(c.channel, c.host) });
+    apps.push(app);
+    for (let i = 0; i < 3; i += 1) {
+      await app.start(null);
+      expect(app.phase).toBe('needs_pairing');
+    }
+    expect(c.posted).toHaveLength(3);
+    // Without the fix of the kit (appkit da3226d, from v0.74.0) each question kept its listener: three here.
+    expect(c.listeners.size).toBe(1);
+    // The kit takes a token of 16 characters or more only.
+    const shared = 'session-of-an-open-tab';
+    s.fake.tokens.add(shared);
+    const last = (c.posted.at(-1) as { ask: string }).ask;
+    for (const listener of [...c.listeners]) listener({ data: { appkitSession: 1, answer: last, token: shared } });
+    expect(s.session.getItem(TOKEN_KEY)).toBe(shared);
+    expect(c.listeners.size).toBe(0);
+    await vi.waitFor(() => expect(app.phase).toBe('ready'));
   });
 });
 
