@@ -1331,3 +1331,47 @@ async fn a_hub_that_ends_leaves_the_files_of_a_next_hub() {
         "5ecre7"
     );
 }
+
+/// A next hub writes its `control.secret` before its `hub.json`. When the ending hub cleans up in between, `hub.json`
+/// still names the ending hub: its record goes, but the next hub's secret stays (appkit `remove_own_with_secret`).
+/// Before, the ending hub removed whatever secret was there, and the next hub could not be stopped or paired.
+#[tokio::test]
+async fn a_hub_that_ends_leaves_a_secret_that_a_next_hub_wrote_before_its_record() {
+    let mut hub = serve("secret-first", None);
+    let config = hub.dir.to_path_buf();
+    let secret = std::fs::read_to_string(config.join("control.secret"))
+        .unwrap()
+        .trim()
+        .to_owned();
+    // Only the next hub's secret; its record is not written yet.
+    std::fs::write(config.join("control.secret"), "5ecre7").unwrap();
+
+    let auth = format!("Bearer {secret}");
+    let reply = client::request(
+        hub.port,
+        "POST",
+        appkit_hub::guard::CONTROL_STOP_PATH,
+        &[
+            ("Authorization", auth.as_str()),
+            ("Content-Type", "application/json"),
+        ],
+        "{}",
+    )
+    .await
+    .unwrap();
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while hub.child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "the hub did not end");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    assert!(
+        !config.join("hub.json").exists(),
+        "the ending hub's record stays"
+    );
+    assert_eq!(
+        std::fs::read_to_string(config.join("control.secret")).unwrap(),
+        "5ecre7"
+    );
+}

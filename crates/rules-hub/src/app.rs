@@ -338,8 +338,9 @@ pub async fn serve(opts: ServeOptions) -> Result<(), String> {
 
     // On the heap: a large future in `serve` overflows the 1 MB stack of the main thread of Windows in a debug build.
     Box::pin(wait_until_over(&running, &dir, &env)).await;
-    // Only this hub's files: a next hub that a `start` brought up while this one ends has written its own.
-    registry::remove_own(&dir, &record.instance);
+    // Only this hub's files: a next hub that a `start` brought up while this one ends has written its own. Its secret
+    // can come before its record, so the secret file goes only while it still holds this hub's secret.
+    registry::remove_own_with_secret(&dir, &record.instance, Some(&control.to_hex()));
     running.shutdown().await;
     Ok(())
 }
