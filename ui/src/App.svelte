@@ -11,6 +11,7 @@
   import MenuBar, { type Menu } from 'appkit-ui/MenuBar.svelte';
   import { installNav } from 'appkit-ui/nav';
   import { routeHref } from 'appkit-ui/route';
+  import SignOutButton from 'appkit-ui/SignOutButton.svelte';
   import { isNavState, navRoute, routeNav, VIEWS, type App, type NavState, type Theme } from './lib/app.svelte';
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
@@ -212,7 +213,7 @@
   {#if app.phase !== 'starting' && app.phase !== 'needs_pairing'}
     <!-- In every view: the bar is the same in all of them. The hub ends the session and its streams; the page then
          shows the pairing state. -->
-    <button type="button" class="sign-out" onclick={() => void app.signOut()}>{t('session.sign_out')}</button>
+    <SignOutButton label={t('session.sign_out')} onsignout={() => app.signOut()} />
   {/if}
 </header>
 
@@ -332,19 +333,6 @@
   }
   .connection.live {
     color: var(--ok);
-  }
-  .sign-out {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0.15rem 0.6rem;
-    min-height: 1.5rem;
-    cursor: pointer;
-  }
-  @media (pointer: coarse) {
-    .sign-out {
-      min-height: 2.75rem;
-    }
   }
   main {
     padding: 1rem;
