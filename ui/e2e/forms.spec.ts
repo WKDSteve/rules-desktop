@@ -145,6 +145,76 @@ test('the editor of a rule makes the tab ask before it is left once something ch
   expect(await asksBeforeLeaving(page)).toBe(false);
 });
 
+test('the editor of a rule: Save without a change, Move without a target and Retire onto itself say so at the field', async ({ page }) => {
+  await pair(page);
+  await nav(page, 'Rules');
+  await page.locator('tr#rule-WR-01').getByRole('button').click();
+  const detail = page.getByRole('complementary', { name: 'Rule' });
+  await detail.getByRole('button', { name: 'Edit', exact: true }).click();
+
+  const save = detail.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(detail.getByRole('alert').filter({ hasText: 'Nothing changed.' })).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Move …' }).click();
+  const move = detail.getByRole('button', { name: 'Move', exact: true });
+  await expect(move).toBeEnabled();
+  await move.click();
+  const target = detail.getByLabel('Rule (id)');
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(target).toBeFocused();
+  await expect(detail.locator('#move-target-error')).toHaveText('Fill in this field.');
+  await expect(target).toHaveAttribute('aria-describedby', /move-target-error/);
+  await target.fill('WR-02');
+  await expect(target).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(detail.locator('#move-target-error')).toHaveCount(0);
+
+  await detail.getByRole('button', { name: 'Retire …' }).click();
+  const replaced = detail.getByLabel('Replaced by (id, optional)');
+  await replaced.fill('wr-01');
+  await detail.getByRole('button', { name: 'Retire this rule' }).click();
+  await expect(replaced).toHaveAttribute('aria-invalid', 'true');
+  await expect(replaced).toBeFocused();
+  await expect(detail.locator('#retire-replaced-error')).toHaveText('A rule cannot be replaced by itself.');
+  await replaced.fill('WR-02');
+  await expect(replaced).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('the forms of the views say what is missing at the field: a new view without a title, a rename without one', async ({ page }) => {
+  await pair(page);
+  await nav(page, 'Views');
+  const tab = page.getByRole('region', { name: 'Views', exact: true });
+  // The page opens the form of a new view itself while there is none, and folds it again on a click that comes too
+  // early: the click is repeated until the field shows.
+  const title = tab.getByLabel('Title', { exact: true });
+  await expect(async () => {
+    const form = tab.locator('details.new');
+    if (!(await form.evaluate((d) => (d as HTMLDetailsElement).open))) await form.locator('summary').click();
+    await expect(title).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  const make = tab.getByRole('button', { name: 'Make the view' });
+  await make.click();
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await expect(title).toBeFocused();
+  await expect(tab.locator('#view-title-error')).toHaveText('Fill in this field.');
+  await expect(make).toBeEnabled();
+  await title.fill('Forms e2e');
+  await expect(tab.locator('#view-title-error')).toHaveCount(0);
+  await make.click();
+  const rename = tab.getByLabel('New title');
+  await expect(rename).toBeVisible();
+
+  await tab.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(rename).toHaveAttribute('aria-invalid', 'true');
+  await expect(rename).toBeFocused();
+  await expect(tab.locator('#view-rename-error')).toHaveText('Fill in this field.');
+
+  // The view made for this test is taken away again: the vault of the hub is shared by the other tests.
+  await tab.getByRole('button', { name: 'Delete the view' }).click();
+  await tab.getByRole('button', { name: 'Delete', exact: true }).click();
+});
+
 test('a checkbox is at least 24 px wide and high', async ({ page }) => {
   await pair(page);
   await nav(page, 'Rules');

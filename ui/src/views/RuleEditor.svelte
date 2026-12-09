@@ -2,12 +2,14 @@
   // The editor of one rule: severity, title, text and, for a rule whose check is data, check and agent as JSON. It
   // sends only what changed, with the tag of the file the person saw. What a good rule is, is the engine's to say:
   // its refusal is shown as it comes. Saving closes the editor; a conflict leaves it open with what was typed.
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { App } from '../lib/app.svelte';
   import { single } from '../lib/single';
   import { draftOf, patchOf, unchanged, type Body, type Draft } from '../lib/edit';
   import { translate, type Key } from '../lib/i18n';
   import { warnBeforeUnload } from 'appkit-ui/unsaved';
+  import { focusFirstInvalid } from 'appkit-ui/formErrors';
+  import FieldError from 'appkit-ui/FieldError.svelte';
   import { moveOp, retireOp, setOp } from '../lib/write';
 
   let { app, rule, onclose }: { app: App; rule: Body; onclose: () => void } = $props();
@@ -22,6 +24,11 @@
   let replacedBy = $state('');
   let moving = $state(false);
   let moveTo = $state('');
+  // What is wrong with a field of the move and retire forms, told beside it when the form is sent.
+  let moveError = $state(false);
+  let replacedError = $state(false);
+  let moveBox: HTMLElement | undefined = $state();
+  let retireBox: HTMLElement | undefined = $state();
   let moveWhere = $state<'after' | 'before'>('after');
   const dirty = $derived(!unchanged(rule, draft));
   let sending = $state(false);
@@ -31,6 +38,11 @@
   });
 
   async function saveNow(): Promise<void> {
+    // Sent without a change it says so; the button is not locked (a locked button leaves the person guessing why).
+    if (!dirty) {
+      problem = 'edit.unchanged';
+      return;
+    }
     const result = patchOf(rule, draft);
     if (!result.ok) {
       problem = result.reason === 'json' ? 'edit.bad_json' : 'edit.bad_title';
@@ -48,13 +60,23 @@
 
   async function moveNow(): Promise<void> {
     const target = moveTo.trim();
-    if (target === '') return;
+    moveError = target === '';
+    if (moveError) {
+      void tick().then(() => focusFirstInvalid(moveBox));
+      return;
+    }
     const op = moveOp(rule.id, moveWhere === 'after' ? { after: target } : { before: target });
     const outcome = await app.write(() => [op]);
     if (outcome && outcome.saved > 0 && outcome.conflicts.length === 0 && outcome.failures.length === 0) onclose();
   }
 
   async function retireNow(): Promise<void> {
+    // A reason is optional (the engine asks for none); a rule cannot be replaced by itself.
+    replacedError = replacedBy.trim().toUpperCase() === rule.id.toUpperCase();
+    if (replacedError) {
+      void tick().then(() => focusFirstInvalid(retireBox));
+      return;
+    }
     const id = rule.id;
     const fields = { replaced_by: replacedBy.trim(), reason: reason.trim() };
     const outcome = await app.write(() => (rule.id === id ? [retireOp(id, rule.etag, fields)] : null));
@@ -107,7 +129,7 @@
   {/if}
   {#if problem}<p role="alert" class="bad">{t(problem)}</p>{/if}
   <div class="row">
-    <button type="submit" disabled={!dirty}>{sending ? t('form.sending') : t('edit.save')}</button>
+    <button type="submit">{sending ? t('form.sending') : t('edit.save')}</button>
     <button type="button" onclick={onclose}>{t('edit.cancel')}</button>
     <button type="button" class="push" onclick={() => (moving = !moving)} aria-expanded={moving}>{t('move.open')}</button>
     <button type="button" onclick={() => (retiring = !retiring)} aria-expanded={retiring}>{t('retire.open')}</button>
@@ -115,7 +137,7 @@
 </form>
 
 {#if moving}
-  <div class="retire">
+  <div class="retire" bind:this={moveBox}>
     <p class="muted">{t('move.hint')}</p>
     <label data-hint={t('hint.form.move.where')}>
       <select bind:value={moveWhere} aria-label={t('move.open')}>
@@ -125,14 +147,22 @@
     </label>
     <label data-hint={t('hint.form.move.target')}>
       {t('move.target')}
-      <input type="text" spellcheck="false" bind:value={moveTo} />
+      <input
+        type="text"
+        spellcheck="false"
+        bind:value={moveTo}
+        aria-invalid={moveError ? 'true' : undefined}
+        aria-describedby={moveError ? 'move-target-error' : undefined}
+        oninput={() => (moveError = false)}
+      />
     </label>
-    <button type="button" disabled={app.writing || moveTo.trim() === ''} onclick={() => void move()}>{t('move.confirm')}</button>
+    <FieldError id="move-target-error" text={moveError ? t('form.required') : null} />
+    <button type="button" disabled={app.writing} onclick={() => void move()}>{t('move.confirm')}</button>
   </div>
 {/if}
 
 {#if retiring}
-  <div class="retire">
+  <div class="retire" bind:this={retireBox}>
     <p class="muted">{t('retire.hint')}</p>
     <label data-hint={t('hint.form.retire.reason')}>
       {t('retire.reason')}
@@ -140,8 +170,16 @@
     </label>
     <label data-hint={t('hint.form.retire.replaced_by')}>
       {t('retire.replaced_by')}
-      <input type="text" spellcheck="false" bind:value={replacedBy} />
+      <input
+        type="text"
+        spellcheck="false"
+        bind:value={replacedBy}
+        aria-invalid={replacedError ? 'true' : undefined}
+        aria-describedby={replacedError ? 'retire-replaced-error' : undefined}
+        oninput={() => (replacedError = false)}
+      />
     </label>
+    <FieldError id="retire-replaced-error" text={replacedError ? t('retire.self') : null} />
     <button type="button" disabled={app.writing} onclick={() => void retire()}>{t('retire.confirm')}</button>
   </div>
 {/if}
