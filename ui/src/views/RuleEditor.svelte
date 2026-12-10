@@ -25,7 +25,7 @@
   let moving = $state(false);
   let moveTo = $state('');
   // What is wrong with a field of the move and retire forms, told beside it when the form is sent.
-  let moveError = $state(false);
+  let moveError = $state<Key | null>(null);
   let replacedError = $state(false);
   let moveBox: HTMLElement | undefined = $state();
   let retireBox: HTMLElement | undefined = $state();
@@ -60,7 +60,8 @@
 
   async function moveNow(): Promise<void> {
     const target = moveTo.trim();
-    moveError = target === '';
+    // The engine refuses a rule put next to itself; told here, at the field, in the same case-blind way as retire.
+    moveError = target === '' ? 'form.required' : target.toUpperCase() === rule.id.toUpperCase() ? 'move.self' : null;
     if (moveError) {
       void tick().then(() => focusFirstInvalid(moveBox));
       return;
@@ -93,6 +94,7 @@
   class="editor"
   aria-label={t('edit.label')}
   aria-busy={sending}
+  oninput={() => (problem = null)}
   onsubmit={(event) => {
     event.preventDefault();
     void save();
@@ -153,10 +155,10 @@
         bind:value={moveTo}
         aria-invalid={moveError ? 'true' : undefined}
         aria-describedby={moveError ? 'move-target-error' : undefined}
-        oninput={() => (moveError = false)}
+        oninput={() => (moveError = null)}
       />
     </label>
-    <FieldError id="move-target-error" text={moveError ? t('form.required') : null} />
+    <FieldError id="move-target-error" text={moveError ? t(moveError) : null} />
     <button type="button" disabled={app.writing} onclick={() => void move()}>{t('move.confirm')}</button>
   </div>
 {/if}
