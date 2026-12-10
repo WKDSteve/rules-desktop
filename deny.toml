@@ -13,6 +13,10 @@ ignore = [
     # the week tools/check-lock-age.py asks for. The old version stays until 2026-12-09, then the lock moves to 0.2.19
     # and this entry goes (task ALL/pin-project-lite-gezogen-ci-der-uebrigen-rust-repos).
     { crate = "pin-project-lite@0.2.17", reason = "yanked 2026-12-02, the only newer version is too young until 2026-12-09" },
+    # Until 2026-12-16 only: ecdsa 0.17.0 (through appkit-hub, p256 0.14.0) was yanked (RUSTSEC-2026-0486); its
+    # successor 0.17.1 came out on 2026-12-09 and is younger than the 7 days of tools/check-lock-age.py. On 2026-12-16:
+    # `cargo update -p ecdsa`, drop this entry (task appkit/lift-ecdsa-to-0-17-1-and-drop-the-deny-exception).
+    { crate = "ecdsa@0.17.0", reason = "yanked (RUSTSEC-2026-0486), successor 0.17.1 younger than 7 days; until 2026-12-16" },
 ]
 
 [licenses]
