@@ -156,6 +156,11 @@ test('the editor of a rule: Save without a change, Move without a target and Ret
   await expect(save).toBeEnabled();
   await save.click();
   await expect(detail.getByRole('alert').filter({ hasText: 'Nothing changed.' })).toBeVisible();
+  // typing something makes the message untrue: it goes away with the first change
+  await detail.getByLabel('Title (one line)').fill('A title that changed');
+  await expect(detail.getByRole('alert').filter({ hasText: 'Nothing changed.' })).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Cancel' }).click();
+  await detail.getByRole('button', { name: 'Edit', exact: true }).click();
 
   await detail.getByRole('button', { name: 'Move …' }).click();
   const move = detail.getByRole('button', { name: 'Move', exact: true });
@@ -166,6 +171,11 @@ test('the editor of a rule: Save without a change, Move without a target and Ret
   await expect(target).toBeFocused();
   await expect(detail.locator('#move-target-error')).toHaveText('Fill in this field.');
   await expect(target).toHaveAttribute('aria-describedby', /move-target-error/);
+  // a rule put next to itself is refused at the field, whatever the case (the engine refuses it too)
+  await target.fill('wr-01');
+  await move.click();
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(detail.locator('#move-target-error')).toHaveText('A rule cannot be put next to itself.');
   await target.fill('WR-02');
   await expect(target).not.toHaveAttribute('aria-invalid', 'true');
   await expect(detail.locator('#move-target-error')).toHaveCount(0);
