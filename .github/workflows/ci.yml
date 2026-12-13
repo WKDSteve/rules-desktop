@@ -238,10 +238,25 @@ jobs:
         run: npm install --global "pnpm@${PNPM_VERSION}"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The tests of the program start the engine in a real Neovim.
+      # action-setup-vim unpacks the Neovim zip with `unzip -q <file>`, which the Windows image no longer has
+      # (rhysd/action-setup-vim#84; run 49079889479): an unzip.cmd on PATH hands it to the tar.exe of Windows, which
+      # unpacks zip, and goes after the action. The same shim as the nvim plugins and hub-desktop.
+      - shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'unzip'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'unzip.cmd') -Encoding ascii -Value @(
+            '@echo off',
+            'if "%~1"=="-q" shift',
+            '"%SystemRoot%\System32\tar.exe" -xf "%~1"'
+          )
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
       - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1
         with:
           neovim: true
           version: ${{ env.NVIM_VERSION }}
+      - shell: pwsh
+        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP 'unzip')
       # The pins must exist: a typo in engine.lock fails here, not later.
       - name: Fetch the pinned engine (rules.nvim) and lib.nvim
         run: |
@@ -319,10 +334,25 @@ jobs:
       - name: pnpm
         run: npm install --global "pnpm@${PNPM_VERSION}"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # action-setup-vim unpacks the Neovim zip with `unzip -q <file>`, which the Windows image no longer has
+      # (rhysd/action-setup-vim#84; run 49079889479): an unzip.cmd on PATH hands it to the tar.exe of Windows, which
+      # unpacks zip, and goes after the action. The same shim as the nvim plugins and hub-desktop.
+      - shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'unzip'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'unzip.cmd') -Encoding ascii -Value @(
+            '@echo off',
+            'if "%~1"=="-q" shift',
+            '"%SystemRoot%\System32\tar.exe" -xf "%~1"'
+          )
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
       - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1
         with:
           neovim: true
           version: ${{ env.NVIM_VERSION }}
+      - shell: pwsh
+        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP 'unzip')
       - name: Fetch the pinned engine (rules.nvim) and lib.nvim
         run: |
           commit="$(sed -n 's/^commit *= *//p' engine.lock)"
