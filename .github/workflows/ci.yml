@@ -236,7 +236,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: pnpm
         run: npm install --global "pnpm@${PNPM_VERSION}"
+      # v1: a cache that matches its key exactly is never saved again, so the deps of the profile
+      # release-test (Cargo.toml) need a new key once (run 49083881171: "Cache up-to-date").
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-rust
       # The tests of the program start the engine in a real Neovim.
       # action-setup-vim unpacks the Neovim zip with `unzip -q <file>`, which the Windows image no longer has
       # (rhysd/action-setup-vim#84; run 49079889479): an unzip.cmd on PATH hands it to the tar.exe of Windows, which
