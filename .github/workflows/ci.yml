@@ -241,7 +241,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           prefix-key: v1-rust
-      # The tests of the program start the engine in a real Neovim.
       # action-setup-vim unpacks the Neovim zip with `unzip -q <file>`, which the Windows image no longer has
       # (rhysd/action-setup-vim#84; run 49079889479): an unzip.cmd on PATH hands it to the tar.exe of Windows, which
       # unpacks zip, and goes after the action. The same shim as the nvim plugins and hub-desktop.
@@ -255,6 +254,7 @@ jobs:
             '"%SystemRoot%\System32\tar.exe" -xf "%~1"'
           )
           Add-Content -Path $env:GITHUB_PATH -Value $dir
+      # The tests of the program start the engine in a real Neovim.
       - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1
         with:
           neovim: true
