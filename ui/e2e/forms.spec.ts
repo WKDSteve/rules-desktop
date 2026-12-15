@@ -225,12 +225,39 @@ test('the forms of the views say what is missing at the field: a new view withou
   await tab.getByRole('button', { name: 'Delete', exact: true }).click();
 });
 
+/**
+ * Waits until the checkbox of WR-01 is at least `size` px wide and high, the state the test is about, and says
+ * otherwise what the page had. CI run 47945019384 measured the browser's own 13 px with `pointer: coarse` already
+ * true. A stylesheet that comes late does not cause that: the module script of the page waits for it, and the box
+ * is 44 px at the first look (tried with a delay of 3 s). A stylesheet that failed to load does: then no rule of
+ * app.css applies at all. So the message names every stylesheet with its number of rules, and one that did not
+ * load reads as "not loaded"; the wait only covers a re-render in between.
+ */
+async function expectCheckboxOf(page: Page, size: number): Promise<void> {
+  const checkbox = page.getByRole('checkbox', { name: 'Mark WR-01' });
+  await expect(async () => {
+    const box = await checkbox.boundingBox();
+    const sheets = await page.evaluate(() =>
+      [...document.styleSheets].map((sheet) => {
+        let rules: number | 'not loaded';
+        try {
+          rules = sheet.cssRules.length;
+        } catch {
+          rules = 'not loaded';
+        }
+        return `${sheet.href ?? 'inline'}: ${rules}`;
+      }),
+    );
+    const said = `box ${JSON.stringify(box)}, stylesheets ${sheets.join('; ')}`;
+    expect(box?.width ?? 0, said).toBeGreaterThanOrEqual(size);
+    expect(box?.height ?? 0, said).toBeGreaterThanOrEqual(size);
+  }).toPass({ timeout: 5_000 });
+}
+
 test('a checkbox is at least 24 px wide and high', async ({ page }) => {
   await pair(page);
   await nav(page, 'Rules');
-  const box = await page.getByRole('checkbox', { name: 'Mark WR-01' }).boundingBox();
-  expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+  await expectCheckboxOf(page, 24);
   await nav(page, 'Waivers');
 });
 
@@ -240,8 +267,6 @@ test.describe('on a touch screen', () => {
     await pair(page);
     await nav(page, 'Rules');
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    const box = await page.getByRole('checkbox', { name: 'Mark WR-01' }).boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expectCheckboxOf(page, 44);
   });
 });
