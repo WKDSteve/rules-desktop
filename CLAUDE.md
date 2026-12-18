@@ -28,7 +28,12 @@ processes and releasing: [docs/](docs/).
   `pnpm check`, `pnpm test`, `pnpm build`, `pnpm e2e`; and `python -m unittest discover tools`,
   `node --test tools/check-installed-kit.test.mjs`,
   `python tools/check-control-chars.py`, `python tools/check-process-starts.py`, `python tools/check-color-literals.py
-  --root ui/src --tokens ui/src/palette.css`. Manual test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim).
+  --root ui/src --tokens ui/src/palette.css`. Test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim); they run
+  with `--strict` in the profile `browser`, as the CI job `e2e` runs them.
+- **Check cadence** with `testing ci commit` (`.testing.lua`): the default profile `full` contains **neither e2e nor
+  the sheets**; the hosted CI runs both. Before a push that changes `ui/`, the hub or `TESTS/sheets`, also run
+  `testing ci commit HEAD --base=@{upstream} --profile=browser` (in a worktree without upstream `--base=origin/main`):
+  build, stage, e2e and the sheets of the `browser` engine with `--strict`. A CLEAN of `full` alone is not enough.
 
 ## Web platform
 - Browser Support: Baseline Widely available (`.mwgrc`, `browserslist`). Newer features only behind feature detection with a fallback; polyfills where browsers still in use need them (rather one too many), run only after the check: dynamic `import()`, or bundled in a `file://` page.
