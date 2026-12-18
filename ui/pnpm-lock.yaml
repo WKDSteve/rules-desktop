@@ -326,13 +326,13 @@ packages:
     hasBin: true
 
   appkit-ui@https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2#path:ui-kit:
-    resolution: {integrity: sha512-dD9ldfCbqFc7wa0DeHCqs/R2dE2ckoa2rwfSxK4bFfXzTu8wKdKaDRrFyGol1CmCLfV6r3lfd/WGHwrT4sev+A==, tarball: https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2}
+    resolution: {gitHosted: true, integrity: sha512-dD9ldfCbqFc7wa0DeHCqs/R2dE2ckoa2rwfSxK4bFfXzTu8wKdKaDRrFyGol1CmCLfV6r3lfd/WGHwrT4sev+A==, path: ui-kit, tarball: https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2}
     version: 0.0.0
     peerDependencies:
       svelte: ^5.0.0
 
   appkit-web@https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2#path:web-kit:
-    resolution: {integrity: sha512-dD9ldfCbqFc7wa0DeHCqs/R2dE2ckoa2rwfSxK4bFfXzTu8wKdKaDRrFyGol1CmCLfV6r3lfd/WGHwrT4sev+A==, tarball: https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2}
+    resolution: {gitHosted: true, integrity: sha512-dD9ldfCbqFc7wa0DeHCqs/R2dE2ckoa2rwfSxK4bFfXzTu8wKdKaDRrFyGol1CmCLfV6r3lfd/WGHwrT4sev+A==, path: web-kit, tarball: https://codeload.github.com/WKDSteve/appkit/tar.gz/8c56bb15be53dc9c13d1239c96ff08d3a7d7fcc2}
     version: 0.0.0
     engines: {node: '>=22'}
 
