@@ -995,6 +995,12 @@ impl Drop for Background<'_> {
     }
 }
 
+/// The limit appkit's `start` waits for the hub (`RULES_DESKTOP_START_SECS`, 20 s by default). Under load (many test
+/// binaries at once, a full runner) 20 s is not always enough, so every test that starts a hub in the background
+/// asks for this longer time. The helpers below wait at least as long as the hub may take: `gone_within` is given
+/// its own limit by each test and the helpers that spawn `serve` wait on their own file, not on this limit.
+const START_SECS: &str = "90";
+
 /// `start` with a short time alone (`RULES_DESKTOP_ALONE_SECS`), on a port of its own, with no login entry of
 /// the machine asked.
 fn start_in_background(config: &Path, port: u16, alone_secs: u32) {
@@ -1002,6 +1008,7 @@ fn start_in_background(config: &Path, port: u16, alone_secs: u32) {
     let started = c
         .env("RULES_DESKTOP_PORT", port.to_string())
         .env("RULES_DESKTOP_ALONE_SECS", alone_secs.to_string())
+        .env("RULES_DESKTOP_START_SECS", START_SECS)
         .output()
         .unwrap();
     assert!(started.status.success(), "{}", text(&started.stderr));
@@ -1246,6 +1253,7 @@ fn the_common_commands_say_whether_the_hub_runs_and_restart_and_quit_work() {
     let restarted = restart
         .env("RULES_DESKTOP_PORT", port.to_string())
         .env("RULES_DESKTOP_ALONE_SECS", "120")
+        .env("RULES_DESKTOP_START_SECS", START_SECS)
         .output()
         .unwrap();
     assert!(restarted.status.success(), "{restarted:?}");
