@@ -113,7 +113,15 @@ function writableRule(id: string, severity: string, title: string): string {
   ].join('\n');
 }
 
-const GIT = ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', '-c', 'core.autocrlf=false'];
+// The fixture vault is a throwaway repository: no signing and no hooks of the machine (a global pre-commit hook
+// refuses hostile.md, which carries control characters on purpose, and the baseline commit then never exists).
+const GIT = [
+  '-c', 'user.name=e2e',
+  '-c', 'user.email=e2e@example.invalid',
+  '-c', 'core.autocrlf=false',
+  '-c', 'commit.gpgsign=false',
+  '-c', 'core.hooksPath=/dev/null',
+];
 
 /** The lines the writes changed in the files of the vault since it was made (`git diff`, no context). */
 export function changedLines(vault: string): string[] {
