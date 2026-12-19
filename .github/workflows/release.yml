@@ -118,6 +118,7 @@ jobs:
           mkdir -p stage dist
           cp target/release/rules-hub.exe stage/
           cp LICENSE stage/
+          cp ui/node_modules/appkit-ui/THIRD_PARTY_NOTICES.md stage/
           (cd stage && 7z a -tzip "../dist/${name}.zip" . >/dev/null)
           echo "file=dist/${name}.zip" >> "$GITHUB_OUTPUT"
       # What the archive holds, without installing it (NREL-12): unpack it elsewhere, ask the
@@ -196,6 +197,7 @@ jobs:
           name="rules-hub-${VERSION}-${TRIPLE}.tar.gz"
           mkdir -p stage dist check
           cp target/release/rules-hub LICENSE stage/
+          cp ui/node_modules/appkit-ui/THIRD_PARTY_NOTICES.md stage/
           chmod 755 stage/rules-hub
           COPYFILE_DISABLE=1 tar -czf "dist/$name" -C stage .
           # Listed into a file, not piped: `grep -q` stops at the first match, GNU tar then dies writing the next
@@ -259,6 +261,7 @@ jobs:
           files: dist
           expect: 3
           app: rules-desktop
+          notices: ui/node_modules/appkit-ui/THIRD_PARTY_NOTICES.md
           windows-kind: hub
           windows-program: rules-hub.exe
           windows-release-asset: rules-hub-{version}-{triple}.zip
