@@ -97,6 +97,32 @@ def ui_pin(lock_text):
     return (spec.group("tag"), version.group("sha") or version.group("sha2")), problems
 
 
+def resolution_problems(lock_text, name, folder):
+    """What is wrong with the `resolution:` of the kit package `name` in the `packages:` section.
+
+    A `pnpm add` or `pnpm update` can rewrite that line without `path: <folder>`: the machine that ran it keeps
+    working, a fresh `pnpm install --frozen-lockfile` extracts the whole repository of appkit and finds no package
+    files (`Cannot find package 'appkit-ui/pair'`). Every entry of the package must carry it, and there must be one.
+    `gitHosted: true` and `integrity` are not demanded: pnpm 10.29.2 writes `{path, tarball}` for these tarballs and
+    installs it into a fresh store, while an `integrity` it wrote earlier fails to extract the new tarball.
+    """
+    folder_re = re.escape(folder)
+    entry = re.compile(
+        rf"^  {re.escape(name)}@(?:https://codeload\.github\.com/WKDSteve/appkit/tar\.gz/[0-9a-f]{{40}}#path:{folder_re}"
+        rf"|git\+https://github\.com/WKDSteve/appkit(?:\.git)?#[0-9a-f]{{40}}&path:{folder_re}):\n"
+        r"(?P<resolution>\s+resolution: .*)$",
+        re.M,
+    )
+    found = list(entry.finditer(lock_text))
+    if not found:
+        return [f"{name}: pnpm-lock.yaml has no package entry with a resolution for the folder {folder}"]
+    problems = []
+    for match in found:
+        if not re.search(rf"\bpath: {folder_re}\b", match.group("resolution")):
+            problems.append(f"{name}: the resolution in pnpm-lock.yaml lost `path: {folder}` (a pnpm add rewrote it)")
+    return problems
+
+
 # A step of a workflow that takes an action of the kit: `uses: WKDSteve/appkit/release-kit/publish@<ref>`,
 # also quoted, in another case (GitHub does not tell owner and repository names apart by case) or from the
 # root of the repository (`WKDSteve/appkit@<ref>`).
@@ -167,8 +193,13 @@ def main():
         return 1
     pins, problems = pinned(packages)
     with open(args.ui_lock, encoding="utf-8") as f:
-        ui, ui_problems = ui_pin(f.read())
+        ui_text = f.read()
+    ui, ui_problems = ui_pin(ui_text)
     problems.extend(ui_problems)
+    # appkit-web only where the page has it: this check pins appkit-ui alone.
+    for name, folder in (("appkit-ui", "ui-kit"), ("appkit-web", "web-kit")):
+        if name == "appkit-ui" or f"\n  {name}@" in ui_text:
+            problems.extend(resolution_problems(ui_text, name, folder))
     # The page and the hub take one version of the kit: the same tag, and the commit it named for both.
     if ui is not None and pins and ui not in pins:
         problems.append(f"the page pins the kit to {ui}, the hub to {sorted(pins)}: one tag for both")
