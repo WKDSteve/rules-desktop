@@ -17,10 +17,11 @@ processes and releasing: [docs/](docs/).
   `tools/check-color-literals.py` refuses literals. No inline script, no `data:` URL (CSP `'self'`).
 - **appkit** is pinned by one tag in `Cargo.toml` and `ui/package.json`; `tools/check-appkit-pin.py` checks both lock
   files. The `github:` dependency needs codeload.github.com for `pnpm install`.
-  After every `pnpm add`/`pnpm update` in `ui/` read `python tools/check-appkit-pin.py`: pnpm 10 can rewrite the
-  `resolution:` of `appkit-ui`/`appkit-web` in `pnpm-lock.yaml` without `path:` (it works locally, a fresh
-  `--frozen-lockfile` install extracts the whole appkit repository); the check then fails. Restore the lines from the
-  base lock. It does not demand `gitHosted: true` or `integrity`: pnpm 10.29.2 writes `{path, tarball}`.
+  After every `pnpm add`/`pnpm update` in `ui/` run `python <appkit>/ci-kit/check_pnpm_resolution.py --lock
+  ui/pnpm-lock.yaml` (the CI step `ci-kit/pnpm-resolution` runs the same): pnpm 10 can rewrite the `resolution:` of
+  `appkit-ui`/`appkit-web` in `pnpm-lock.yaml` without `path:` (it works locally, a fresh `--frozen-lockfile` install
+  extracts the whole appkit repository). Restore the lines from the base lock. It does not demand `gitHosted: true` or
+  `integrity`: pnpm 10.29.2 writes `{path, tarball}`.
 - **A fresh worktree** has no `ui/node_modules`: run `pnpm --dir ui install --frozen-lockfile` there (pnpm links from
   its store, seconds), never link the `node_modules` of another checkout (its kit can be older than this pin).
   `pnpm check`, `test` and `build` stop first when the installed kit is not the one of `ui/pnpm-lock.yaml`
