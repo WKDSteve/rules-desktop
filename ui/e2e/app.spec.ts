@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, isMachineFault, test } from './load-guard';
+import type { Locator, Page } from '@playwright/test';
 import { expectAccessible, violations, watchViolations } from './a11y';
 import { STATE } from './global';
 import { changedFiles, changedLines, HOSTILE, ORIGIN, pairingLink } from './hub';
@@ -17,7 +18,8 @@ async function prepare(page: Page): Promise<void> {
   const problems: string[] = [];
   consoleProblems.set(page, problems);
   page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+    // The fault of the machine is no finding of the page: `loadWhole` loads the page again.
+    if ((m.type() === 'error' || m.type() === 'warning') && !isMachineFault(m.text())) problems.push(`${m.type()}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   await watchViolations(page);

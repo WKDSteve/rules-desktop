@@ -3,7 +3,8 @@
 // while there is a change that is not saved. Checkboxes are big enough to hit.
 
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from './load-guard';
+import type { Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { STATE } from './global';
 
