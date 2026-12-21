@@ -7,7 +7,7 @@
 return {
   id = "rules-desktop.sign-out",
   title = "rules-desktop: Sign out in the bar ends the session and the page says it is not paired",
-  task = "ALL/abnahme-abmelden-knopf-in-rules-testing-und-hub-desktop-im",
+  task = "ALL/abnahme-runde-all-in-der-echten-app-im-browser-und-an-echten",
   engine = "browser",
   app = "hub",
   -- one size: the pairing link of the app is good for one pairing, and the app runs once for all sizes
