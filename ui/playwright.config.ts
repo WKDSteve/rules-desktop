@@ -2,6 +2,10 @@
 // hub in the system's Chrome, prepared once by `e2e/global.ts`.
 
 import { defineConfig } from '@playwright/test';
+import { normalPriority } from './e2e/priority';
+
+// Before the workers, and what they start: they inherit it.
+normalPriority();
 
 // The system's Chrome is used (`channel`), so nothing is downloaded. One worker: the tests share one hub and
 // pair it one after the other.

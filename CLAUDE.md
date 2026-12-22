@@ -35,6 +35,9 @@ processes and releasing: [docs/](docs/).
   `python tools/check-control-chars.py`, `python tools/check-process-starts.py`, `python tools/check-color-literals.py
   --root ui/src --tokens ui/src/palette.css`. Test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim); they run
   with `--strict` in the profile `browser`, as the CI job `e2e` runs them.
+- **Priority of the browser tests**: under Windows `pnpm e2e` raises itself to normal priority (`ui/e2e/priority.ts`,
+  checked by `e2e/priority.spec.ts`), also below `testing ci commit`, which runs lowered: a BelowNormal process gets no CPU
+  while processes of normal priority fill every core, and no longer wait helps against that.
 - **Check cadence** with `testing ci commit` (`.testing.lua`): the default profile `full` contains **neither e2e nor
   the sheets**; the hosted CI runs both. Before a push that changes `ui/`, the hub or `TESTS/sheets`, also run
   `testing ci commit HEAD --base=@{upstream} --profile=browser` (in a worktree without upstream `--base=origin/main`):
