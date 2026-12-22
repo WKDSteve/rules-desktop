@@ -19,7 +19,7 @@ runs a script from the internet. No GitHub login or token is needed:
    `& .\rules-hub.exe install` (`install --shortcut` adds a link on the desktop).
 
 With the GitHub CLI, check the attestation of the file too: `gh attestation verify <file> -R WKDSteve/rules-desktop`.
-The Help menu of the page registers the hub with your login, if you want that. To update, install a newer release the
+The menu Options of the page registers the hub with your login, if you want that. To update, install a newer release the
 same way (`rules-hub install` replaces the installation that is there); remove the program with `rules-hub uninstall`
 or `uninstall.ps1` (your settings stay unless you add `-PurgeSettings` to the script; your vault is never touched).
 The uninstall script comes from `scripts/` at this tag and is listed in `SHA256SUMS`.

@@ -11,12 +11,14 @@
   import MenuBar, { type Menu } from 'appkit-ui/MenuBar.svelte';
   import { installNav } from 'appkit-ui/nav';
   import { routeHref } from 'appkit-ui/route';
+  import { viewMenuItems } from 'appkit-ui/viewTabMenu';
   import SignOutButton from 'appkit-ui/SignOutButton.svelte';
   import { isNavState, navRoute, routeNav, VIEWS, type App, type NavState, type Theme } from './lib/app.svelte';
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
   import { keymap, type ChordState } from './lib/keys';
   import { DOCS, LICENSE, REPO_URL } from './lib/docs';
+  import { viewTab } from './lib/viewTabs';
   import Detail from './views/Detail.svelte';
   import Families from './views/Families.svelte';
   import Overview from './views/Overview.svelte';
@@ -83,44 +85,40 @@
     {
       id: 'view',
       label: t('menu.view'),
-      items: [
-        ...VIEWS.map((view) => ({
-          kind: 'radio' as const,
+      // Named in the title only while the page shows a view (not while it pairs or is offline).
+      current: app.phase === 'ready' ? t(`nav.${app.view}`) : null,
+      items: viewMenuItems(viewTab(), {
+        section: (group) => t(`menu.views.${group}`),
+        submenu: (group) => ({ label: t(`menu.views.${group}`) }),
+        view: (view) => ({
           label: t(`nav.${view}`),
           checked: app.view === view,
           onselect: () => app.setView(view),
           // A link to the view: the browser opens it in a new tab (middle click, Ctrl+click, its context menu), which
           // takes the session of an open tab.
           href: routeHref(location, { view }),
-        })),
-        { kind: 'separator' as const },
-        { kind: 'action' as const, label: t('menu.rescan'), onselect: () => void app.reload() },
-      ],
+        }),
+      }),
     },
     {
-      id: 'language',
-      label: t('menu.language'),
-      items: LANGS.map((lang) => ({
-        kind: 'radio' as const,
-        label: LANG_NAMES[lang],
-        checked: app.lang === lang,
-        onselect: () => app.setLang(lang),
-      })),
-    },
-    {
-      id: 'theme',
-      label: t('menu.theme'),
-      items: THEMES.map((theme) => ({
-        kind: 'radio' as const,
-        label: t(`theme.${theme}`),
-        checked: app.theme === theme,
-        onselect: () => app.setTheme(theme),
-      })),
-    },
-    {
-      id: 'help',
-      label: t('menu.help'),
+      id: 'options',
+      label: t('menu.options'),
       items: [
+        { kind: 'section' as const, label: t('menu.language') },
+        ...LANGS.map((lang) => ({
+          kind: 'radio' as const,
+          label: LANG_NAMES[lang],
+          checked: app.lang === lang,
+          onselect: () => app.setLang(lang),
+        })),
+        { kind: 'section' as const, label: t('menu.appearance') },
+        ...THEMES.map((theme) => ({
+          kind: 'radio' as const,
+          label: t(`theme.${theme}`),
+          checked: app.theme === theme,
+          onselect: () => app.setTheme(theme),
+        })),
+        { kind: 'section' as const, label: t('menu.behaviour') },
         {
           kind: 'check' as const,
           label: t('menu.shortcuts'),
@@ -137,6 +135,14 @@
                 onselect: () => void app.toggleAutostart(),
               },
             ]),
+        { kind: 'separator' as const },
+        { kind: 'action' as const, label: t('menu.rescan'), onselect: () => void app.reload() },
+      ],
+    },
+    {
+      id: 'help',
+      label: t('menu.help'),
+      items: [
         { kind: 'info' as const, label: t('help.keys') },
         ...helpItems({
           text: kit,
@@ -190,7 +196,7 @@
       <span class="brand-mark" translate="no"><img src={logo} alt="" width="20" height="20" />{t('app.title')}</span>
     </Brand>
   </h1>
-  <MenuBar {menus} label={t('menu.label')} />
+  <MenuBar {menus} label={t('menu.label')} labels={{ submenuCurrent: t('menu.current') }} />
   {#if app.phase === 'ready'}
     <nav aria-label={t('nav.label')}>
       <!-- Each view is a link to its place: a plain click goes there in the page; the browser's ways to open a link

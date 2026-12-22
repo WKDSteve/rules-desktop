@@ -16,7 +16,7 @@ build (-BuildOnly), installing there is refused.
 Build target\release\rules-hub.exe and stop (no install).
 
 .PARAMETER InstallArgs
-More arguments for `rules-hub install` (--shortcut; --autostart only if you want it, the Help menu has the same switch).
+More arguments for `rules-hub install` (--shortcut; --autostart only if you want it, the menu Options of the page has the same switch).
 
 .PARAMETER AllowElevated
 Install although the session is elevated (for a build machine).

@@ -171,7 +171,7 @@ program that sandboxes AppData). Download, check, install; nothing runs a script
 call that starts it (`start it: "...\bin\rules-hub.exe" start --open`) and says whether that folder is on `PATH`
 (install does not add it there; the Start menu entry starts it too). The installation that is there is found and
 replaced, never a second one beside it: to update, download the newer program and install it the same way. Nothing
-registers the hub with your login by itself: the Help menu of the page has a switch, as have
+registers the hub with your login by itself: the menu Options of the page has a switch, as have
 `rules-hub autostart on|off` and the tile of hub-desktop. All three show the same state: while hub-desktop starts with
 your login it starts the hub (`start_with_hub`), otherwise the hub's own login entry does. With the GitHub CLI, check
 the attestation of the file too: `gh attestation verify <file> -R WKDSteve/rules-desktop`. Every build also carries

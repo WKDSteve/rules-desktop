@@ -75,7 +75,7 @@ test('the menu switches the start at login, and no test touches the registry', a
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ on }) });
   });
   await pair(page);
-  await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Options', exact: true }).click();
   const entry = page.getByRole('menuitemcheckbox', { name: 'Start the hub at login' });
   await expect(entry).toHaveAttribute('aria-checked', 'false');
   await entry.click();
@@ -293,11 +293,11 @@ test('a rule file that appears on disk appears on the page by itself', async ({ 
 
 test('German, the dark theme and the palette', async ({ page }) => {
   await pair(page);
-  await page.getByRole('menuitem', { name: 'Language', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Options', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'Deutsch', exact: true }).click();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Regeln', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('de');
-  await page.getByRole('menuitem', { name: 'Farben', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Optionen', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'dunkel', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark');
   await page.keyboard.press('Control+k');
@@ -306,6 +306,54 @@ test('German, the dark theme and the palette', async ({ page }) => {
 });
 
 for (const scheme of ['light', 'dark'] as const) {
+  test(`the menu View in ${scheme}: views only, the ones that check in a submenu, by key, by pointer and in a narrow window`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await pair(page);
+    const tab = page.getByRole('menuitem', { name: /^View, current: / });
+    const check = page.getByRole('menuitem', { name: /^Check(,|$)/ });
+    const item = (name: string) => page.getByRole('menuitemradio', { name, exact: true });
+
+    // By key: Down opens the menu, End goes to the submenu, Right into it, Left back out, Enter on a view goes there.
+    await tab.press('ArrowDown');
+    await expect(item('Overview')).toBeFocused();
+    for (const name of ['Overview', 'Families', 'Rules', 'Views']) await expect(item(name)).toBeVisible();
+    // Reading again is no view: it is in Options.
+    await expect(page.getByRole('menuitem', { name: 'Read again' })).toHaveCount(0);
+    await page.keyboard.press('End');
+    await expect(check).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(item('Coverage')).toBeFocused();
+    await expectAccessible(page, `the submenu Check ${scheme}`);
+    await page.keyboard.press('ArrowLeft');
+    await expect(check).toBeFocused();
+    await expect(item('Coverage')).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Waivers', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=waivers`);
+
+    // By pointer; the tab and the submenu name the view that is shown.
+    await page.getByRole('menuitem', { name: 'View, current: Waivers', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Check, current: Waivers', exact: true }).hover();
+    await expect(item('Waivers')).toHaveAttribute('aria-checked', 'true');
+    expect(await item('Sources').getAttribute('href')).toBe('/#view=sources');
+    await item('Sources').click();
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=sources`);
+
+    // A narrow window folds the submenu open inside its menu; nothing reaches past the edge.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await tab.click();
+    await check.click();
+    await expect(item('Coverage')).toBeVisible();
+    const box = (await item('Coverage').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await expectAccessible(page, `the submenu Check in a narrow window ${scheme}`);
+    await item('Coverage').click();
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=coverage`);
+  });
+
   test(`no accessibility violation in ${scheme}: every view and the detail`, async ({ page }) => {
     // Eight runs of axe in one test: 15 to 20 s on an idle machine, past the 30 s of a test on a busy runner
     // (axe was still analysing when the time ran out; nothing was waiting on the page).
@@ -402,7 +450,7 @@ test('a view is a link: a new tab at its address takes the session of the open t
   const href = await link.getAttribute('href');
   expect(href).toBe('/#view=families');
   // The menu's item of the view is the same link.
-  await page.getByRole('menuitem', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'View, current: Overview', exact: true }).click();
   expect(await page.getByRole('menuitemradio', { name: 'Families', exact: true }).getAttribute('href')).toBe('/#view=families');
   await page.keyboard.press('Escape');
   // A tab the browser opens itself (its context menu, a middle click): it gets no copy of this tab's session storage.

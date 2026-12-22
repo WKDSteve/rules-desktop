@@ -122,9 +122,9 @@ local function pass(steps, check, tag)
   check(steps, "Waivers: the rule", "input[list=waiver-rules]", tag .. "-waivers")
 end
 
--- The language as a person picks it: the menu Language (Sprache) of the bar, then its radio item.
+-- The language as a person picks it: the menu Options (Optionen) of the bar, then the radio item of its section Language.
 local function lang(steps, code, item)
-  steps[#steps + 1] = { click = "[role=menubar] button[data-for=language]", note = "open the language menu" }
+  steps[#steps + 1] = { click = "[role=menubar] button[data-for=options]", note = "open the menu Options" }
   local find = "[...document.querySelectorAll('[role=menu] [role=menuitemradio]')].find((m) => m.textContent.includes('"
     .. item
     .. "'))"

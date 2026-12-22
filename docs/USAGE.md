@@ -37,7 +37,7 @@ needs a second `open` (or `link`). The port is 17616
 
 `rules-hub install [--autostart] [--shortcut]` copies the program to a fixed place and ends with the call that starts
 it and whether its folder is on `PATH`; `autostart on|off|status` starts the
-hub with your login, and the Help menu of the page has the same switch; nothing registers it by itself; `uninstall [--purge-settings]` takes all of that away again (`scripts/uninstall.ps1` or
+hub with your login, and the menu Options of the page has the same switch; nothing registers it by itself; `uninstall [--purge-settings]` takes all of that away again (`scripts/uninstall.ps1` or
 `scripts/uninstall.sh` then removes the program file).
 
 ## Which rule sets may be shown as what: `sources.json`
@@ -81,8 +81,15 @@ run. The page follows the rule files: when one changes on disk, the list changes
 focus back asks for a scan.
 
 Keys: `g h`, `g f`, `g v`, `g c`, `g w`, `g s`, `g l` switch the view; `j` and `k` move; `Enter` opens; `/` goes to the search; `Esc` closes;
-`Ctrl+K` opens the palette (actions and rules in one box). The single keys can be switched off in the Help menu.
-Back and Forward of the browser walk through the views and the rules you opened. Language (English, German) and colours (as the system, light, dark) are in the menus; both are remembered in the browser.
+`Ctrl+K` opens the palette (actions and rules in one box). The single keys can be switched off in the menu *Options*.
+Back and Forward of the browser walk through the views and the rules you opened.
+
+The menu bar has three menus. *View* holds the views and nothing else: Overview, Families, Rules and Views, and in the
+submenu *Check* Coverage, Waivers and Sources; its title names the view shown (German for instance *Ansicht, aktuell:
+Regeln*). *Options* holds the language (English, German), the appearance (as the system, light, dark), the behaviour
+(single keys, the hub at login) and *Read again*; the language, the colours and the single keys are remembered in the
+browser. *Help* has the keys and the documentation. In a submenu `Right` or `Enter` goes in and `Left` or `Esc` back; in a
+narrow window it folds open inside its menu.
 
 ## When something is wrong
 
