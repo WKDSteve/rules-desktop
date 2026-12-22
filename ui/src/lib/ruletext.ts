@@ -27,6 +27,41 @@ export function holdsHidden(text: string): boolean {
   return hasHidden(text);
 }
 
+/** A piece of the text of a rule: words, the id of another rule, or the id of a task. */
+export type TextPart = { t: 'text' | 'rule' | 'task'; text: string };
+
+// A task is named by its whole id, alone in a code span (`area/some-longer-slug`): three words at least, since a branch
+// or a folder (`origin/main`, `kit/project-structure`) has the same shape. A rule is named by its id as a whole word,
+// never inside a path, an address or a longer word (the same limits as the engine's own reader of reports).
+const REFS = /`([A-Za-z][\w.-]*\/[a-z0-9]+(?:-[a-z0-9]+){2,})`|(?<![\w./@#-])([A-Za-z]\w*(?:-\w+)*-\d+)(?![\w/-])/g;
+
+/**
+ * The text of a rule in pieces, in order and nothing left out (joined they are the text). `isRule` says which ids are
+ * rules of the snapshot: the engine's list, so an id that is none stays text. Whether a task exists is not known here;
+ * the page that opens it says so.
+ */
+export function textParts(text: string, isRule: (id: string) => boolean): TextPart[] {
+  const parts: TextPart[] = [];
+  let end = 0;
+  const add = (t: TextPart['t'], from: number, to: number): void => {
+    if (from > end) parts.push({ t: 'text', text: text.slice(end, from) });
+    parts.push({ t, text: text.slice(from, to) });
+    end = to;
+  };
+  for (const match of text.matchAll(REFS)) {
+    const [whole, task, rule] = match;
+    if (task !== undefined) add('task', match.index + 1, match.index + whole.length - 1);
+    else if (rule !== undefined && isRule(rule)) add('rule', match.index, match.index + whole.length);
+  }
+  if (end < text.length) parts.push({ t: 'text', text: text.slice(end) });
+  return parts;
+}
+
+/** The address of a task in tasks-desktop, which runs on this machine at `port`. */
+export function taskHref(port: number, id: string): string {
+  return `http://127.0.0.1:${port}/#task=${encodeURIComponent(id)}`;
+}
+
 /** `Checklists/DEP.md:5`: where the rule is, to copy. */
 export function sourceLine(source: string, line: number): string {
   return Number.isInteger(line) && line > 0 ? `${source}:${line}` : source;

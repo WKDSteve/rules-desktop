@@ -338,6 +338,25 @@ describe('the stream', () => {
     expect(last?.headers.get('If-None-Match')).toBe('"sha256:9609c01610189534"');
   });
 
+  it('knows where tasks-desktop runs, and asks again when the window gets the focus back', async () => {
+    const s = await ready();
+    expect(s.app.tasksPort).toBeNull();
+    s.fake.family = [
+      { app: 'ai-desktop', running: true, port: 8080 },
+      { app: 'tasks-desktop', running: true, port: 17620 },
+    ];
+    s.now.t += RESCAN_EVERY_MS + 1;
+    await s.app.focused();
+    await vi.waitFor(() => expect(s.app.tasksPort).toBe(17620));
+    // Stopped: the port of its last start is no address any more. So is no answer at all.
+    s.fake.family = [{ app: 'tasks-desktop', running: false, port: 17620 }];
+    s.now.t += RESCAN_EVERY_MS + 1;
+    await s.app.focused();
+    await vi.waitFor(() => expect(s.app.tasksPort).toBeNull());
+    s.fake.failWith('/api/family', 500);
+    expect(await s.env.hub.familyPort('tasks-desktop')).toBeNull();
+  });
+
   it('reads the open rule again when its id changed', async () => {
     const s = await ready();
     await s.app.openDetail('DEP-01');

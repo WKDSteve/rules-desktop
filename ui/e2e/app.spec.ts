@@ -4,7 +4,7 @@ import { expect, isMachineFault, test } from './load-guard';
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible, violations, watchViolations } from './a11y';
 import { STATE } from './global';
-import { changedFiles, changedLines, HOSTILE, ORIGIN, pairingLink } from './hub';
+import { changedFiles, changedLines, HOSTILE, ORIGIN, pairingLink, TASKS_PORT } from './hub';
 
 test.use({ locale: 'en-US' });
 
@@ -581,6 +581,32 @@ test('a rule is edited, taken back, retired and reinstated in the browser, and o
   await view(page, 'Rules');
   await expect(page.locator('tr#rule-WR-02')).toBeVisible();
   await expect.poll(() => changedFiles(state().vault)).toEqual([]);
+});
+
+test('the text of a rule leads to the rules and the tasks it names', async ({ page }) => {
+  await pair(page);
+  await view(page, 'Rules');
+  await page.locator('tr#rule-WR-03').getByRole('button').click();
+  const detail = page.getByRole('complementary');
+  await expect(detail.getByRole('heading', { name: 'WR-03' })).toBeVisible();
+  // The task: tasks-desktop of this machine, at the port the family names, in a new tab.
+  const task = detail.getByRole('link', { name: 'pub/a-task-of-the-tests' });
+  await expect(task).toHaveAttribute('href', `http://127.0.0.1:${TASKS_PORT}/#task=pub%2Fa-task-of-the-tests`);
+  await expect(task).toHaveAttribute('target', '_blank');
+  await expect(task).toHaveAttribute('rel', 'noopener noreferrer');
+  // Two links: an id that is no rule of the snapshot (ZZ-99) and the rule itself stay text.
+  await expect(detail.getByRole('link')).toHaveCount(2);
+  await expect(detail.locator('pre.text')).toContainText('The text of WR-03. See AA-01, ZZ-99 and `pub/a-task-of-the-tests`.');
+
+  const rule = detail.getByRole('link', { name: 'AA-01' });
+  expect(await rule.getAttribute('href')).toBe('/#view=rules&rule=AA-01');
+  await rule.focus();
+  await page.keyboard.press('Enter');
+  const heading = detail.getByRole('heading', { name: 'AA-01' });
+  await expect(heading).toBeFocused();
+  await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=rules&rule=AA-01`);
+  await page.goBack();
+  await expect(detail.getByRole('heading', { name: 'WR-03' })).toBeVisible();
 });
 
 test('an intent of another app is pasted or chosen as a file: it shows the rule or fills the form, and writes nothing', async ({ page }) => {

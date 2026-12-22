@@ -79,6 +79,8 @@ A rule opens beside the list: its text as text, its file and line (copy, or **Op
 the machine the hub runs on), the version of its file, and its check and agent question as data. A check is shown, never
 run. *Insert an intent* above the list takes what another app hands over (`wkd-intent/1`), pasted or as a file: it opens
 the rule it names, or the form of a new rule filled in; nothing is written before you save.
+In the text of a rule the id of another rule is a link to it, and the id of a task (`area/slug` in backticks) opens it
+in tasks-desktop while that runs on this machine.
 The page follows the rule files: when one changes on disk, the list changes by itself, and a window that gets the
 focus back asks for a scan.
 

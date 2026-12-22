@@ -92,7 +92,7 @@ export interface Running {
 }
 
 /** A rule of the rule set the page may write: one file per rule, the only form `rules-ops/1` writes. */
-function writableRule(id: string, severity: string, title: string): string {
+function writableRule(id: string, severity: string, title: string, more = ''): string {
   return [
     '---',
     `id: ${id}`,
@@ -106,7 +106,7 @@ function writableRule(id: string, severity: string, title: string): string {
     `id = "${id}",`,
     '```',
     '',
-    `The text of ${id}.`,
+    `The text of ${id}.${more}`,
     '',
     '---',
     '',
@@ -135,6 +135,9 @@ export function changedFiles(vault: string): string[] {
   return out.split('\n').filter((l) => l.trim() !== '');
 }
 
+/** The port the family of the tests names for tasks-desktop; nothing listens there. */
+export const TASKS_PORT = 1;
+
 export function prepareVault(): { root: string; vault: string; config: string } {
   const root = tempRoot('e2e');
   try {
@@ -154,7 +157,7 @@ function fillRoot(root: string): { root: string; vault: string; config: string }
   mkdirSync(gamma, { recursive: true });
   writeFileSync(join(gamma, 'WR-01.md'), writableRule('WR-01', 'recommended', 'first writable'));
   writeFileSync(join(gamma, 'WR-02.md'), writableRule('WR-02', 'recommended', 'second writable'));
-  writeFileSync(join(gamma, 'WR-03.md'), writableRule('WR-03', 'nice-to-have', 'third writable'));
+  writeFileSync(join(gamma, 'WR-03.md'), writableRule('WR-03', 'nice-to-have', 'third writable', ' See AA-01, ZZ-99 and `pub/a-task-of-the-tests`.'));
   // The state the vault starts from: what a write changed is read from it afterwards.
   for (const args of [['init', '-q'], ['add', '-A'], ['commit', '-q', '-m', 'baseline']]) {
     execFileSync('git', [...GIT, ...args], { cwd: vault, stdio: 'ignore' });
@@ -172,6 +175,18 @@ function fillRoot(root: string): { root: string; vault: string; config: string }
       sources: { alpha: { class: 'public' }, beta: { class: 'internal' }, gamma: { class: 'internal' } },
     }),
   );
+  // A tasks-desktop that is installed and runs, as far as its files say: the process they name is this one.
+  mkdirSync(join(root, 'family', 'installed'), { recursive: true });
+  mkdirSync(join(root, 'tasks-config'));
+  const app = 'tasks-desktop';
+  writeFileSync(
+    join(root, 'family', 'installed', `${app}.json`),
+    JSON.stringify({ schema: 'appkit-installed/1', app, version: '0.1.0', program: process.execPath, env_prefix: 'TASKS_DESKTOP' }),
+  );
+  writeFileSync(
+    join(root, 'tasks-config', 'hub.json'),
+    JSON.stringify({ app, port: TASKS_PORT, pid: process.pid, version: '0.1.0', instance: '0'.repeat(32) }),
+  );
   return { root, vault, config };
 }
 
@@ -182,6 +197,9 @@ export function env(config: string): NodeJS.ProcessEnv {
     // The editor is not started in a test: the file it would open is written here.
     RULES_DESKTOP_EDITOR_LOG: join(config, '..', 'editor.log'),
     RULES_DESKTOP_PORT: String(PORT),
+    // The family of the tests, never the one of this machine.
+    APPKIT_FAMILY_DIR: join(config, '..', 'family'),
+    TASKS_DESKTOP_CONFIG_DIR: join(config, '..', 'tasks-config'),
   };
 }
 

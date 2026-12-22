@@ -109,6 +109,17 @@ export class Hub extends HubClient<Snapshot> {
     }
   }
 
+  /** The port of a running app of the family on this machine (`GET /api/family`), or null. */
+  async familyPort(app: string): Promise<number | null> {
+    try {
+      const doc = await this.json<{ apps: { app: string; running: boolean; port: number | null }[] }>('/api/family');
+      const port = doc.apps.find((a) => a.app === app && a.running)?.port;
+      return Number.isInteger(port) ? (port as number) : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Register the hub at login or take it away; what is true afterwards. */
   async setAutostart(on: boolean): Promise<boolean | null> {
     const doc = await this.postJson<{ on: boolean | null }>(`${API}/autostart`, { on });

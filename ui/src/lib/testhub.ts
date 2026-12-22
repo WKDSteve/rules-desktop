@@ -82,6 +82,8 @@ export class FakeHub {
       })),
     },
   });
+  /** The apps `/api/family` lists. */
+  family: { app: string; running: boolean; port: number | null }[] = [];
   searchIds: string[] = [];
   /** The `total` the search answers with; `null`: the number of `searchIds`. */
   searchTotal: number | null = null;
@@ -155,6 +157,8 @@ export class FakeHub {
             snippet: { text: '', marks: [], more_before: false, more_after: false },
           })),
         });
+      case '/api/family':
+        return json({ schema: 1, kind: 'hub.family', apps: this.family });
       case '/api/rules/rescan':
         return new Response(null, { status: 202 });
       case '/api/session/logout':

@@ -2,9 +2,10 @@
   // One rule: its words as text (never markup, never run), where it lives, the version of its file, and its check
   // as data. The class is the hub's word for the file. The rule text is the engine's; hidden characters in it are
   // shown as ⟦U+…⟧.
+  import { routeHref } from 'appkit-ui/route';
   import type { App } from '../lib/app.svelte';
   import { labelOf, translate, type Key } from '../lib/i18n';
-  import { asJson, holdsHidden, shownText, sourceLine, titleText } from '../lib/ruletext';
+  import { asJson, holdsHidden, shownText, sourceLine, taskHref, textParts, titleText } from '../lib/ruletext';
   import { classLabel } from '../lib/sources';
   import RuleEditor from './RuleEditor.svelte';
 
@@ -20,6 +21,15 @@
     } catch {
       copied = 'failed';
     }
+  }
+  const ids = $derived(new Set(app.rules.map((r) => r.id)));
+  let heading: HTMLHeadingElement | undefined = $state();
+  /** A plain click opens the rule here, and the focus goes to its heading (the link is gone); others are the browser's. */
+  function follow(event: MouseEvent, id: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    void app.openDetail(id);
+    heading?.focus();
   }
   // The editor is open for one rule; another rule starts without it.
   let editing = $state(false);
@@ -37,7 +47,7 @@
 
 <aside aria-label={t('detail.label')}>
   <div class="head">
-    <h2>{detail.state === 'ok' ? shownText(detail.doc.rule.id) : t('detail.label')}</h2>
+    <h2 bind:this={heading} tabindex="-1">{detail.state === 'ok' ? shownText(detail.doc.rule.id) : t('detail.label')}</h2>
     <button type="button" onclick={() => app.closeDetail()}>{t('detail.close')}</button>
   </div>
 
@@ -86,7 +96,13 @@
     {#if holdsHidden(rule.text) || holdsHidden(rule.title)}<p class="note">{t('detail.hidden')}</p>{/if}
 
     <h3>{t('detail.text')}</h3>
-    <pre class="text">{shownText(rule.text)}</pre>
+    <pre class="text">{#each textParts(rule.text, (id) => id !== rule.id && ids.has(id)) as part, i (i)}{#if part.t === 'rule'}<a
+          href={routeHref(location, { view: 'rules', rule: part.text })}
+          onclick={(e) => follow(e, part.text)}>{part.text}</a>{:else if part.t === 'task' && app.tasksPort !== null}<a
+          href={taskHref(app.tasksPort, part.text)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t('detail.task')}>{part.text}</a>{:else}{shownText(part.text)}{/if}{/each}</pre>
 
     {#if rule.check}
       <h3>{t('detail.check')}</h3>

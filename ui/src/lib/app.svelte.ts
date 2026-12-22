@@ -211,6 +211,8 @@ export class App {
   notice = $state.raw<Notice | null>(null);
   /** Whether the hub starts at login; null: nothing to switch here. */
   autostart = $state<boolean | null>(null);
+  /** Where tasks-desktop runs on this machine; null: it does not, and a task named in a rule is no link. */
+  tasksPort = $state<number | null>(null);
   /** Goes up by one each time the search box should take the focus (`/`). */
   searchFocus = $state(0);
   frecency = $state.raw<Frecency>({});
@@ -499,8 +501,14 @@ export class App {
     }
   }
 
+  /** Asked with the sources and when the window gets the focus back: the port changes with a start of the other app. */
+  private async readFamily(): Promise<void> {
+    this.tasksPort = await this.env.hub.familyPort('tasks-desktop');
+  }
+
   private async readSources(): Promise<void> {
     void this.readAutostart();
+    void this.readFamily();
     try {
       this.sources = await this.env.hub.sources();
     } catch (error) {
@@ -610,6 +618,7 @@ export class App {
     this.lastRescan = now;
     // hub-desktop can switch the start at login too: the menu shows what is true now.
     if (this.autostart !== null) void this.readAutostart(true);
+    void this.readFamily();
     try {
       await this.env.hub.rescan();
     } catch {
