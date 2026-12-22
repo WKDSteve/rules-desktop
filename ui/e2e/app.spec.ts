@@ -583,6 +583,45 @@ test('a rule is edited, taken back, retired and reinstated in the browser, and o
   await expect.poll(() => changedFiles(state().vault)).toEqual([]);
 });
 
+test('an intent of another app is pasted or chosen as a file: it shows the rule or fills the form, and writes nothing', async ({ page }) => {
+  const golden = (name: string) => readFileSync(new URL(`../src/lib/wkd-intent/${name}.json`, import.meta.url), 'utf8');
+  const file = (name: string, text: string) => ({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
+  await pair(page);
+  await view(page, 'Rules');
+  const box = page.locator('details.intent');
+  await box.locator('summary').click();
+  const field = box.getByRole('textbox', { name: 'Insert an intent' });
+  const chooser = box.getByLabel('Or its file:');
+  await expectAccessible(page, 'the intent field');
+
+  // Pasted: the rule it names is open, the field is empty again.
+  await field.fill(golden('rules.show').replace('LUA-12', 'AA-01'));
+  await box.getByRole('button', { name: 'Take' }).click();
+  await expect(page.getByRole('heading', { name: 'AA-01' })).toBeVisible();
+  await expect(field).toHaveValue('');
+
+  // Refused: an action of another app, with its text in the field; and a file that is too big, unread.
+  await chooser.setInputFiles(file('task.json', golden('tasks.show')));
+  await expect(box.getByText('this target does not take tasks.show')).toBeVisible();
+  await expect(field).toHaveValue(/tasks\.show/);
+  await chooser.setInputFiles(file('big.json', ' '.repeat(64 * 1024 + 1)));
+  await expect(box.getByText('larger than 65536 bytes')).toBeVisible();
+  await expect(box.getByText('this target does not take tasks.show')).toHaveCount(0);
+  await expect(field).toHaveValue('');
+
+  // A finding from a file: the form is filled in, its preview is a dry run of the engine.
+  const before = changedFiles(state().vault);
+  await chooser.setInputFiles(file('rule.json', golden('rules.new')));
+  const dialog = page.getByRole('dialog', { name: 'New rule' });
+  await expect(dialog.getByLabel('Title (one line)')).toHaveValue('the same check fails in three repositories');
+  await expect(dialog.getByLabel('Text')).toHaveValue('a global is set at load time\n\nlua/example/init.lua:3');
+  await dialog.getByLabel('Family (letters, e.g. DEP)').fill('WR');
+  await dialog.getByLabel('Rule set (name; empty: the first)').fill('gamma');
+  await dialog.getByRole('button', { name: 'Preview' }).click();
+  await expect(dialog.getByText(/^This would create WR-\d+\.$/)).toBeVisible();
+  expect(changedFiles(state().vault)).toEqual(before);
+});
+
 test('a new rule is previewed, made with the next id and taken back, and only its own file appears', async ({ page }) => {
   await pair(page);
   await view(page, 'Rules');

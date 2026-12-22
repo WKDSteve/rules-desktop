@@ -152,6 +152,7 @@ const en = {
   'intent.title': 'Insert an intent',
   'intent.hint': 'Paste an intent (wkd-intent/1) from another app. It opens a rule or the form of a new one; nothing is written.',
   'intent.take': 'Take',
+  'intent.file': 'Or its file:',
   'intent.refused': 'Not taken:',
   'new.label': 'New rule',
   'float.move': 'Move or resize the window',
@@ -357,6 +358,7 @@ const en = {
     'The id of the rule that takes its place, for example DEP-07. Leave empty if none does.',
   'hint.form.intent':
     'Paste an intent (wkd-intent/1) here. It opens a rule or the form of a new one; nothing is written until you save.',
+  'hint.form.intent.file': 'The file another app saved the intent as (at most 64 KiB). It is taken as soon as you choose it.',
   'hint.form.filter.family':
     'Shows only the rules of the chosen families. Nothing chosen shows all.',
   'hint.form.filter.severity':
@@ -555,6 +557,7 @@ const de: Record<Key, string> = {
   'intent.title': 'Absicht einfügen',
   'intent.hint': 'Eine Absicht (wkd-intent/1) aus einer anderen App einfügen. Sie öffnet eine Regel oder das Formular für eine neue; es wird nichts geschrieben.',
   'intent.take': 'Übernehmen',
+  'intent.file': 'Oder ihre Datei:',
   'intent.refused': 'Nicht übernommen:',
   'new.label': 'Neue Regel',
   'float.move': 'Fenster verschieben oder Größe ändern',
@@ -760,6 +763,7 @@ const de: Record<Key, string> = {
     'Die ID der Regel, die ihren Platz einnimmt, zum Beispiel DEP-07. Leer, wenn keine es tut.',
   'hint.form.intent':
     'Hier eine Absicht (wkd-intent/1) einfügen. Sie öffnet eine Regel oder das Formular einer neuen; geschrieben wird erst beim Speichern.',
+  'hint.form.intent.file': 'Die Datei, in der eine andere App die Absicht gespeichert hat (höchstens 64 KiB). Sie wird übernommen, sobald du sie wählst.',
   'hint.form.filter.family':
     'Zeigt nur die Regeln der gewählten Familien. Ohne Auswahl werden alle gezeigt.',
   'hint.form.filter.severity':

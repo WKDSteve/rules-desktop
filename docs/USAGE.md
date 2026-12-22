@@ -77,7 +77,9 @@ away that held something back, a default where there was none) is asked first; "
 
 A rule opens beside the list: its text as text, its file and line (copy, or **Open in Neovim**, which starts an editor on
 the machine the hub runs on), the version of its file, and its check and agent question as data. A check is shown, never
-run. The page follows the rule files: when one changes on disk, the list changes by itself, and a window that gets the
+run. *Insert an intent* above the list takes what another app hands over (`wkd-intent/1`), pasted or as a file: it opens
+the rule it names, or the form of a new rule filled in; nothing is written before you save.
+The page follows the rule files: when one changes on disk, the list changes by itself, and a window that gets the
 focus back asks for a scan.
 
 Keys: `g h`, `g f`, `g v`, `g c`, `g w`, `g s`, `g l` switch the view; `j` and `k` move; `Enter` opens; `/` goes to the search; `Esc` closes;

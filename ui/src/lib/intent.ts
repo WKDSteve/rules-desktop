@@ -113,6 +113,19 @@ export function intentProblems(raw: string, accepted: readonly string[] = OFFERE
   return out;
 }
 
+/**
+ * The text of a file a person chose, or why it is not read: its size is known before a byte of it is, and bytes that are
+ * no UTF-8 are refused here (a decoder that mends them would hand on another text than the file holds).
+ */
+export async function intentFileText(file: Blob): Promise<{ ok: true; text: string } | { ok: false; problems: string[] }> {
+  if (file.size > MAX_BYTES) return { ok: false, problems: [`larger than ${MAX_BYTES} bytes`] };
+  try {
+    return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()) };
+  } catch {
+    return { ok: false, problems: ['not JSON in UTF-8'] };
+  }
+}
+
 /** What an accepted intent asks this app to do. */
 export type Intent =
   | { action: 'rules.show'; id: string }

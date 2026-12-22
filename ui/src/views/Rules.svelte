@@ -8,6 +8,7 @@
   import { ruleTarget } from '../lib/context';
   import { checkKindOf, checkKindsOf, familiesOf, isActive, NO_CHECK, SEVERITIES } from '../lib/filter';
   import { labelOf, translate, type Key } from '../lib/i18n';
+  import { intentFileText } from '../lib/intent';
   import { shownText, titleText } from '../lib/ruletext';
   import { classLabel } from '../lib/sources';
 
@@ -16,6 +17,21 @@
   // The intent field: what was pasted, and why the last try was refused
   let intentText = $state('');
   let intentProblems = $state<string[]>([]);
+  function takeIntent(): void {
+    intentProblems = app.takeIntent(intentText);
+    if (intentProblems.length === 0) intentText = '';
+  }
+  /** An intent another app saved as a file: read, then taken as a pasted one. A refused one stays in the field. */
+  async function takeIntentFile(e: Event & { currentTarget: HTMLInputElement }): Promise<void> {
+    const file = e.currentTarget.files?.[0];
+    // so that the same file, changed, can be chosen again
+    e.currentTarget.value = '';
+    if (!file) return;
+    const read = await intentFileText(file);
+    intentText = read.ok ? read.text : '';
+    if (read.ok) takeIntent();
+    else intentProblems = read.problems;
+  }
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);
 
   let search: HTMLInputElement | undefined = $state();
@@ -64,13 +80,11 @@
     <summary>{t('intent.title')}</summary>
     <p>{t('intent.hint')}</p>
     <textarea rows="4" data-hint={t('hint.form.intent')} aria-label={t('intent.title')} bind:value={intentText}></textarea>
-    <button
-      type="button"
-      onclick={() => {
-        intentProblems = app.takeIntent(intentText);
-        if (intentProblems.length === 0) intentText = '';
-      }}>{t('intent.take')}</button
-    >
+    <button type="button" onclick={takeIntent}>{t('intent.take')}</button>
+    <label data-hint={t('hint.form.intent.file')}>
+      {t('intent.file')}
+      <input type="file" accept=".json,application/json" onchange={(e) => void takeIntentFile(e)} />
+    </label>
     {#if intentProblems.length > 0}
       <p role="alert">{t('intent.refused')}</p>
       <ul>

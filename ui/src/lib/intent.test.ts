@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { App } from './app.svelte';
-import { intentProblems, MAX_BYTES, readIntent } from './intent';
+import { intentFileText, intentProblems, MAX_BYTES, readIntent } from './intent';
 import aiHandoff from './wkd-intent/ai.handoff.json';
 import rulesNew from './wkd-intent/rules.new.json';
 import rulesShow from './wkd-intent/rules.show.json';
@@ -96,6 +96,19 @@ describe('what an accepted intent asks for', () => {
       },
     });
     expect(readIntent('nope')).toEqual({ ok: false, problems: ['not JSON in UTF-8'] });
+  });
+});
+
+describe('the file of an intent', () => {
+  it('is read as it is', async () => {
+    expect(await intentFileText(new Blob([text(rulesNew)]))).toEqual({ ok: true, text: text(rulesNew) });
+    expect(await intentFileText(new Blob(['x'.repeat(MAX_BYTES)]))).toMatchObject({ ok: true });
+  });
+
+  it('is refused by its size without being read, and when its bytes are no UTF-8', async () => {
+    const big = { size: MAX_BYTES + 1, arrayBuffer: () => Promise.reject(new Error('it was read')) } as unknown as Blob;
+    expect(await intentFileText(big)).toEqual({ ok: false, problems: [`larger than ${MAX_BYTES} bytes`] });
+    expect(await intentFileText(new Blob([new Uint8Array([0x7b, 0xff, 0x7d])]))).toEqual({ ok: false, problems: ['not JSON in UTF-8'] });
   });
 });
 
