@@ -318,6 +318,69 @@ async fn a_second_serve_in_the_same_config_folder_does_not_start() {
     );
 }
 
+/// Two starts at the same moment while a stranger holds the wanted port: one hub comes up (on a free port) and the
+/// other start finds it. The stranger never answers, so each start asks it for seconds whether it is a hub: without
+/// the lock of the start (`appkit_hub::instance::start_lock`) both are past "does a hub run?" long before either
+/// writes `hub.json`: both come up, or one trips over the files of the other and takes them away.
+#[test]
+fn two_starts_at_once_with_a_taken_port_bring_one_hub() {
+    /// A start, killed when the test ends.
+    struct Started(Child);
+    impl Drop for Started {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let config = config_dir("two-starts", None);
+    let stranger = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = stranger.local_addr().unwrap().port();
+    let said = |name: &str| std::fs::read_to_string(config.join(name)).unwrap();
+    let start = |name: &str| {
+        Started(
+            without_system_entries(command(&config, &["serve", "--port", &port.to_string()]))
+                .stdout(Stdio::null())
+                .stderr(Stdio::from(
+                    std::fs::File::create(config.join(name)).unwrap(),
+                ))
+                .spawn()
+                .expect("the hub starts"),
+        )
+    };
+    let mut hubs = [start("one.txt"), start("two.txt")];
+
+    // The start that is refused ends once the other one is up.
+    let deadline = Instant::now() + Duration::from_secs(90);
+    let ended = loop {
+        let ended = hubs.each_mut().map(|h| h.0.try_wait().unwrap());
+        if ended.iter().any(Option::is_some) {
+            break ended;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "both starts run\n{}\n{}",
+            said("one.txt"),
+            said("two.txt")
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let (up, refused, why) = match ended {
+        [None, Some(status)] => (&hubs[0], status, said("two.txt")),
+        [Some(status), None] => (&hubs[1], status, said("one.txt")),
+        both => panic!(
+            "not exactly one hub: {both:?}\n{}\n{}",
+            said("one.txt"),
+            said("two.txt")
+        ),
+    };
+    assert_eq!(refused.code(), Some(1), "{why}");
+    assert!(why.contains("a hub is already running"), "{why}");
+    let record: Value =
+        serde_json::from_str(&std::fs::read_to_string(config.join("hub.json")).unwrap()).unwrap();
+    assert_eq!(record["pid"], up.0.id());
+    assert_ne!(record["port"], port, "the stranger still holds the port");
+}
+
 /// The login entry and the desktop link of the machine are not the tests': the program leaves them
 /// alone when this is set (the kit's switch).
 fn without_system_entries(mut c: Command) -> Command {
