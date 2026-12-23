@@ -6,13 +6,14 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  failAfterCleanup,
   pairingLink as pairing,
   removeTree,
   sessionToken as token,
   stopChild,
   type HubTarget,
 } from 'appkit-web/e2e-node';
-import { failAfterCleanup, tempRoot } from './cleanup';
+import { tempRoot } from './cleanup';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..');
