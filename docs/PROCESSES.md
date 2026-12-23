@@ -29,6 +29,7 @@ The ways:
 | `<installed rules-hub> start` | `rules-hub install` brings the hub back from the installed program | the call; the hub it puts in the background stays | child (`background::start_from`, `Leftovers::Keep`) |
 | the default browser | `start --open`, `open`, the link | yours | system (`appkit_hub::browser::open`) |
 | `conhost.exe` | Windows gives every console program (`nvim`, `git`) a console host, also without a window | as long as its console program | comes with each child; no window |
+| the hub (`rules-hub`) itself with `--appkit-child-watcher` (Linux and macOS only) | ends the process group of a child when the hub (`rules-hub`) is gone, also after a kill or a crash (`appkit_core::child::watcher_main`) | as long as its child | comes with each child; no window |
 
 What the hub does **not** start any more: `taskkill.exe` (`stop` asks the hub over its control
 route and ends it with `TerminateProcess` only when it does not answer), `reg.exe` (the login
