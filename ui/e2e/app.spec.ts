@@ -1090,6 +1090,22 @@ test('a family opened as a view from its context menu shows its rules grouped, w
   await expect.poll(() => existsSync(file)).toBe(true);
   expect(readFileSync(file, 'utf8')).toMatch(/^sel_families: \[?WR\]?$/m);
   await expect(tab.getByLabel('View', { exact: true })).toHaveValue('wr');
+
+  // The saved view is a target too: its rules by another field, the file as it was.
+  const before = readFileSync(file, 'utf8');
+  await tab.getByLabel('View', { exact: true }).focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Grouped by Status', 'Grouped by Waiver']);
+  await menu.getByRole('menuitem', { name: 'Grouped by Status' }).click();
+  await expect(tab.getByRole('status').filter({ hasText: 'not saved as a view.' })).toBeVisible();
+  await expect(tab.locator('[data-group="active"] [data-view-item="WR-03"]')).toBeVisible();
+  expect(readFileSync(file, 'utf8')).toBe(before);
+  // And so is a rule in it.
+  await tab.locator('[data-view-item="WR-03"]').click({ button: 'right' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open details', 'Show in the editor', 'Copy the id']);
+  await menu.getByRole('menuitem', { name: 'Open details' }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page).toHaveURL(/WR-03/);
   rmSync(file, { force: true });
 });
 

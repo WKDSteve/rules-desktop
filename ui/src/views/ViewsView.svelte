@@ -3,11 +3,13 @@
   // list of sections that fold, or a matrix of two fields, and narrows them to its selection. The views are files of
   // the vault (`rules.views`), the same on every machine: made, renamed, folded and deleted through `view_save` and
   // `view_delete`, on the version read. The groups are the kit's; nothing here names a field.
+  import { contextTarget } from 'appkit-ui/contextmenu';
   import GroupMatrix from 'appkit-ui/GroupMatrix.svelte';
   import Groups from 'appkit-ui/Groups.svelte';
   import { cellsOf, groupsOf, NONE, type Cell, type Group } from 'appkit-ui/groups';
   import { tick } from 'svelte';
   import type { App } from '../lib/app.svelte';
+  import { ruleTarget, viewTarget } from '../lib/context';
   import { single } from '../lib/single';
   import { focusFirstInvalid } from 'appkit-ui/formErrors';
   import { translate, type Key } from '../lib/i18n';
@@ -293,6 +295,7 @@
       type="button"
       class="rule"
       data-view-item={item.id}
+      use:contextTarget={ruleTarget(item.id)}
       onclick={() => void app.openDetail(item.id)}
       onkeydown={(e) => onItemKey(e, item.id, group.value)}
     >
@@ -312,7 +315,7 @@
   {#if app.viewsState === 'failed'}
     <p class="muted" role="status">{t('views.failed')}</p>
   {:else}
-    <div class="bar">
+    <div class="bar" use:contextTarget={current ? viewTarget(current) : undefined}>
       {#if views.length > 0}
         <label data-hint={t('hint.form.views.which')}>
           <span id="views-which">{t('views.which')}</span>

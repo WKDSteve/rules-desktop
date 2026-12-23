@@ -1,7 +1,7 @@
 import { buildContextMenu } from 'appkit-ui/contextmenu';
 import { describe, expect, it } from 'vitest';
 import { App } from './app.svelte';
-import { createContextRegistry, ruleTarget, selectionTarget } from './context';
+import { createContextRegistry, ruleTarget, selectionTarget, viewTarget } from './context';
 import { FakeHub, testEnv } from './testhub';
 
 function app(): App {
@@ -28,6 +28,28 @@ describe('the context menu of a family or a rule set', () => {
   it('offers the family as a field for a rule set', () => {
     const items = buildContextMenu(createContextRegistry(app()), [selectionTarget('alpha', { rulesets: ['alpha'] })]);
     expect(items.filter((i) => i.kind === 'action').map((i) => i.label)).toContain('Grouped by Family');
+  });
+});
+
+describe('the context menu of a view', () => {
+  const select = { families: ['DEP', 'WR'], severities: ['error'], statuses: [], rulesets: [] };
+  const labels = (display: 'columns' | 'list') =>
+    buildContextMenu(createContextRegistry(app()), [viewTarget({ title: 'Mine', display, group_by: 'severity', collapsed: [], select })])
+      .filter((i) => i.kind === 'action')
+      .map((i) => i.label);
+
+  it('offers its rules grouped by the other fields, and by its own only when it is not drawn as columns', () => {
+    expect(labels('columns')).toEqual(['Grouped by Status', 'Grouped by Waiver', 'Grouped by Family']);
+    expect(labels('list')).toContain('Grouped by Severity');
+  });
+
+  it('keeps the title and the selection of the view, and saves nothing', () => {
+    const a = app();
+    const items = buildContextMenu(createContextRegistry(a), [
+      viewTarget({ title: 'Mine', display: 'columns', group_by: 'severity', collapsed: ['error'], select }),
+    ]);
+    (items.find((i) => i.kind === 'action') as { onselect: () => void }).onselect();
+    expect(a.transientView).toEqual({ title: 'Mine', display: 'columns', group_by: 'status', collapsed: [], select });
   });
 });
 
