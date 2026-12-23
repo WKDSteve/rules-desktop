@@ -438,6 +438,24 @@ fn install_copies_the_program_to_the_install_folder_and_nowhere_else() {
     assert_eq!(text(&version.stdout).trim(), rules_hub::version_line());
 }
 
+#[test]
+fn install_takes_no_path_and_still_copies_the_program() {
+    let dir = config_dir("install-no-path", None);
+    let target = dir.join("bin");
+    let out = without_system_entries(command(&dir, &["install", "--no-path"]))
+        .env("RULES_DESKTOP_INSTALL_DIR", &target)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert!(target.join(rules_hub::IDENTITY.program_file()).is_file());
+    let help = run(&dir, &["help", "install"]);
+    assert!(
+        text(&help.stdout).contains("--no-path"),
+        "{}",
+        text(&help.stdout)
+    );
+}
+
 #[tokio::test]
 async fn the_active_vault_of_config_json_is_the_one_that_is_read() {
     // The main vault of the file does not exist; the active one is the fixture. Reading the main

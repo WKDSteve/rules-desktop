@@ -31,12 +31,12 @@ const OWN_USAGE: [(&str, &str); 4] = [
     ),
     (
         "install",
-        "  rules-desktop install [--autostart] [--shortcut]
+        "  rules-desktop install [--autostart] [--shortcut] [--no-path]
                                               copy this program to a fixed place (a build then does
                                               not fight the running hub for the file) and make the
                                               command `rules-desktop` for every new terminal; the
                                               Start menu gets a link, --shortcut adds one on the
-                                              desktop\n",
+                                              desktop; --no-path leaves your PATH alone\n",
     ),
     (
         "uninstall",
@@ -254,6 +254,7 @@ async fn run_own(args: &[String]) -> Result<(), Failed> {
                 match arg.as_str() {
                     "--autostart" => opts.autostart = true,
                     "--shortcut" => opts.shortcut = true,
+                    word if opts.take_word(word) => {}
                     _ => return Err(Failed::usage(usage())),
                 }
             }
