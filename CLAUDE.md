@@ -32,6 +32,8 @@ processes and releasing: [docs/](docs/).
   --locked -- -D warnings`, `cargo test --workspace --locked`; in `ui/`: `pnpm install --frozen-lockfile`,
   `pnpm check`, `pnpm test`, `pnpm build`, `pnpm e2e`; and `python -m unittest discover tools`,
   `node --test tools/check-installed-kit.test.mjs`,
+  `python tools/check-start-size.py` and `python tools/check-dist-size.py ui/dist --budget 500` (after `pnpm build`; what is
+  not needed at the start comes with a dynamic `import()`, as the help window does in `ui/src/lib/docs.ts`),
   `python tools/check-control-chars.py`, `python tools/check-process-starts.py`, `python tools/check-color-literals.py
   --root ui/src --tokens ui/src/palette.css`. Test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim); they run
   with `--strict` in the profile `browser`, as the CI job `e2e` runs them.

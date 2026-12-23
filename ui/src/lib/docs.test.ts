@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DOCS, entriesOf, titleOf } from './docs';
+import { DOC_LIST, loadDocs } from './docs';
+import { DOCS } from './docTexts';
+import { entriesOf, titleOf } from './docTitles';
+
+describe('the list of the Help menu', () => {
+  it('names what the loaded documents are, in their order, without their text', async () => {
+    const { docs } = await loadDocs();
+    expect(DOC_LIST.map((d) => [d.id, d.title])).toEqual(docs.map((d) => [d.id, d.title]));
+    expect(DOC_LIST.every((d) => d.text === '')).toBe(true);
+  });
+});
 
 describe('titleOf', () => {
   it('takes the first level-one heading, else the fallback', () => {
@@ -26,6 +36,7 @@ describe('the bundled documents', () => {
     expect(ids).toContain('SECURITY');
     expect(ids).toContain('USAGE');
     expect(ids).not.toContain('CLAUDE');
+    expect(ids).not.toContain('RELEASING');
     expect(DOCS.every((d) => d.text.length > 0)).toBe(true);
   });
 });

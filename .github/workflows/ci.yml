@@ -215,6 +215,10 @@ jobs:
       # is parsed at every start. Over it: find what grew before raising it.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 ../tools/check-dist-size.py dist --budget 500
+      # The part of it that every start parses: views and dialogs that load on demand do not count, a static import that
+      # brings one back does.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 ../tools/check-start-size.py --dist dist
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm audit --audit-level high
       # Every CSS feature of the page (its files and each component's <style>) against the target in .mwgrc: Biome's

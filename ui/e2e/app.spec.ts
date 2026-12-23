@@ -1170,6 +1170,25 @@ test('a rule set is made, moved to the archive and brought back, and nothing is 
   await expect(page.locator('li#archived-delta')).toBeVisible();
 });
 
+test('help: a documentation that does not come is said, and asking again opens it', async ({ page }) => {
+  await pair(page);
+  await page.route(/\/assets\/docTexts.*\.js$/, (route) => route.abort());
+  const open = async () => {
+    await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Using rules-desktop', exact: true }).click();
+  };
+  await open();
+  await expect(page.getByText('The documentation could not be loaded.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Documentation' })).toHaveCount(0);
+  // The refused request is this test's doing: that one finding, and no other, is expected.
+  const seen = consoleProblems.get(page) ?? [];
+  expect(seen).toEqual(['error: Failed to load resource: net::ERR_FAILED']);
+  seen.length = 0;
+  await page.unroute(/\/assets\/docTexts.*\.js$/);
+  await open();
+  await expect(page.getByRole('dialog', { name: 'Documentation' })).toBeVisible();
+});
+
 test('help: the documentation opens from the menu and is searched, the name leads to the overview, a click beside a dialog closes it', async ({
   page,
 }) => {
@@ -1180,10 +1199,16 @@ test('help: the documentation opens from the menu and is searched, the name lead
   await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'GitHub repository' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'License: MIT' })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Releasing', exact: true }).click();
+  // The window, the texts and the Markdown reader are no part of the start: they come with the first opening.
+  const chunks: string[] = [];
+  page.on('request', (r) => {
+    if (/\/assets\/.*\.js$/.test(r.url())) chunks.push(r.url());
+  });
+  await page.getByRole('menuitem', { name: 'Using rules-desktop', exact: true }).click();
   const docs = page.getByRole('dialog', { name: 'Documentation' });
   await expect(docs).toBeVisible();
-  await expect(docs.locator('article.doc')).toContainText(/release/i);
+  await expect(docs.locator('article.doc')).toContainText(/overview/i);
+  expect(chunks.some((url) => url.includes('docTexts'))).toBe(true);
   await expectAccessible(page, 'the documentation window');
   const names = docs.locator('li button .name');
   expect(await names.count()).toBeGreaterThan(1);

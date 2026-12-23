@@ -5,7 +5,6 @@
   import Brand from 'appkit-ui/Brand.svelte';
   // The mark of the app, from assets/icons of this repository (rule APP-11).
   import logo from '../../assets/icons/rules-desktop/rules-desktop-small.svg?url';
-  import DocsDialog from 'appkit-ui/DocsDialog.svelte';
   import { helpItems } from 'appkit-ui/docs';
   import { kitTexts, lookup } from 'appkit-ui/i18n';
   import MenuBar, { type Menu } from 'appkit-ui/MenuBar.svelte';
@@ -17,7 +16,7 @@
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
   import { keymap, type ChordState } from './lib/keys';
-  import { DOCS, LICENSE, REPO_URL } from './lib/docs';
+  import { DOC_LIST, LICENSE, loadDocs, REPO_URL } from './lib/docs';
   import { viewTab } from './lib/viewTabs';
   import Detail from './views/Detail.svelte';
   import Families from './views/Families.svelte';
@@ -43,7 +42,16 @@
   // The documentation window: opened at a document from the Help menu, or at its search box.
   let docsOpen = $state(false);
   let docsAt = $state<string | null>(null);
-  function openDocs(id: string | null): void {
+  // The window and the texts come with the first opening and stay: closing it gives the focus back.
+  let docs = $state.raw<Awaited<ReturnType<typeof loadDocs>> | null>(null);
+  async function openDocs(id: string | null): Promise<void> {
+    try {
+      docs ??= await loadDocs();
+    } catch {
+      // The hub was stopped or replaced since the page came (the name of a chunk is that of its build).
+      app.notice = { key: 'notice.docs_failed' };
+      return;
+    }
     docsAt = id;
     docsOpen = true;
   }
@@ -146,9 +154,9 @@
         { kind: 'info' as const, label: t('help.keys') },
         ...helpItems({
           text: kit,
-          docs: DOCS,
-          opendoc: (id) => openDocs(id),
-          opensearch: () => openDocs(null),
+          docs: DOC_LIST,
+          opendoc: (id) => void openDocs(id),
+          opensearch: () => void openDocs(null),
           repo: { url: REPO_URL },
           license: LICENSE,
         }),
@@ -223,20 +231,22 @@
   {/if}
 </header>
 
-<DocsDialog
-  open={docsOpen}
-  docs={DOCS}
-  docId={docsAt}
-  onclose={() => (docsOpen = false)}
-  labels={{
-    title: kit('kit.docs.title'),
-    label: kit('kit.docs.label'),
-    placeholder: kit('kit.docs.placeholder'),
-    none: kit('kit.docs.none'),
-    list: kit('kit.docs.list'),
-    close: kit('kit.dismiss'),
-  }}
-/>
+{#if docs}
+  <docs.Dialog
+    open={docsOpen}
+    docs={docs.docs}
+    docId={docsAt}
+    onclose={() => (docsOpen = false)}
+    labels={{
+      title: kit('kit.docs.title'),
+      label: kit('kit.docs.label'),
+      placeholder: kit('kit.docs.placeholder'),
+      none: kit('kit.docs.none'),
+      list: kit('kit.docs.list'),
+      close: kit('kit.dismiss'),
+    }}
+  />
+{/if}
 
 <main id="content">
   {#if app.phase === 'starting'}
