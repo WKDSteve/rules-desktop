@@ -7,6 +7,15 @@ import type { DocEntry } from 'appkit-ui/docs';
 export const REPO_URL = 'https://github.com/WKDSteve/rules-desktop';
 export const LICENSE = { name: 'MIT', url: `${REPO_URL}/blob/main/LICENSE` } as const;
 
+/**
+ * Documents the page does not carry (every kilobyte of them counted against the size of the page, and few read them):
+ * the Help menu opens them on GitHub, and says so. `key`: the label in the dictionary.
+ */
+export const ONLINE_DOCS = [
+  { file: 'SECURITY.md', key: 'help.online.security', url: `${REPO_URL}/blob/main/docs/SECURITY.md` },
+  { file: 'PROCESSES.md', key: 'help.online.processes', url: `${REPO_URL}/blob/main/docs/PROCESSES.md` },
+] as const;
+
 /** The documents without their text: what the Help menu lists. */
 export const DOC_LIST: DocEntry[] = __DOC_INDEX__.map((d) => ({ ...d, text: '' }));
 

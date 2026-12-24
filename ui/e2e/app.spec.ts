@@ -1215,6 +1215,9 @@ test('help: the documentation opens from the menu and is searched, the name lead
   await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'GitHub repository' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'License: MIT' })).toBeVisible();
+  // What the page does not carry is read on GitHub, and the entry says that it leaves the app.
+  await expect(page.getByRole('menuitem', { name: 'Security (opens github.com)' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Programs the hub starts (opens github.com)' })).toBeVisible();
   // The window, the texts and the Markdown reader are no part of the start: they come with the first opening.
   const chunks: string[] = [];
   page.on('request', (r) => {

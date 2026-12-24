@@ -16,7 +16,7 @@
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
   import { keymap, type ChordState } from './lib/keys';
-  import { DOC_LIST, LICENSE, loadDocs, REPO_URL } from './lib/docs';
+  import { DOC_LIST, LICENSE, loadDocs, ONLINE_DOCS, REPO_URL } from './lib/docs';
   import { viewTab } from './lib/viewTabs';
   import Detail from './views/Detail.svelte';
   import Families from './views/Families.svelte';
@@ -163,6 +163,13 @@
           repo: { url: REPO_URL },
           license: LICENSE,
         }),
+        // Read on GitHub, not in the page: the label says that it leaves the app.
+        ...ONLINE_DOCS.map((doc) => ({
+          kind: 'action' as const,
+          label: t(doc.key),
+          hint: t('hint.help.online'),
+          onselect: () => void window.open(doc.url, '_blank', 'noopener,noreferrer'),
+        })),
       ],
     },
   ]);
