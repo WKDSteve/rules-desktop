@@ -14,15 +14,25 @@ The build takes the engine from the commits of `engine.lock`, out of the checkou
 
 ## Using it
 
-- **Chrome and Edge** open the folder itself: the page looks at it again when the window gets the focus and every 30
-  seconds, and remembers the folders used before (the browser may ask for the permission again after a restart).
-- **Firefox and Safari** hand out a copy of the files: the page only reads, and a later change is seen when the folder is
-  chosen again.
 - The folder is the one with `rulesets` in it. Read are its `.md` files, its `.rules.json` and the
   `.gitkeep` of an empty rule set; hidden folders and `node_modules` are not entered.
 - *Options > Choose another folder* leads back to the choice.
 
 Not in this page: the waivers (they belong to a project, a folder beside the vault) and opening a file in the editor.
+
+## Browsers
+
+| | Chrome, Edge | Firefox, Safari (desktop) |
+| --- | --- | --- |
+| Way to the folder | folder picker | file field that takes a folder; the page gets a copy of the files |
+| Read, search, views | yes | yes |
+| Change rules | yes | no: the page says *read only* and offers nothing that writes |
+| Changes on disk | seen on focus and every 30 seconds | choose the folder again |
+| Folders used before | remembered (the browser may ask for the permission again after a restart) | no |
+
+Safari on iPhone and iPad does not say where in the folder a file lies, so a vault cannot be read there. The table stands
+on the browser tests, which run in Chrome and in Playwright's Firefox and WebKit (`ui/e2e-web/engines.spec.ts`,
+`readonly.spec.ts`); WebKit stands in for Safari, a real one was not tried.
 
 ## Writing
 
@@ -63,7 +73,7 @@ Neovim it uses. The worker, the stand-in, the folder and the packer come from ap
 
 ```
 pnpm --dir ui web:test      # the pinned engine behind the hub of the page, and the packer
-pnpm --dir ui web:e2e       # the built file from disk in Chrome (after web:build)
+pnpm --dir ui web:e2e       # the built file from disk (after web:build); --project=chrome without Playwright's Firefox, WebKit
 ```
 
 With `RULES_WEB_COMPARE=1` every answer of the engine in the page is held against a real `nvim` on the same vault.

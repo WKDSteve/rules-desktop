@@ -79,7 +79,8 @@ return {
         timeout = "15m",
       },
       ["web-build"] = { run = { pnpm, "--dir", "ui", "web:build" }, timeout = "10m" },
-      ["web-e2e"] = { run = { pnpm, "--dir", "ui", "web:e2e" }, timeout = "15m" },
+      -- Chrome only: Firefox and WebKit are downloads of Playwright, which the job `web` makes and this machine does not
+      ["web-e2e"] = { run = { pnpm, "--dir", "ui", "web:e2e", "--project=chrome" }, timeout = "15m" },
       build = { run = { "cargo", "build", "-p", "rules-hub", "--locked" }, timeout = "30m" },
       stage = { run = { "python", "-c", stage, windows and "rules-hub.exe" or "rules-hub" }, timeout = "2m" },
       e2e = { run = { pnpm, "--dir", "ui", "e2e" }, timeout = "30m" },

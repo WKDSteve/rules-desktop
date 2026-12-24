@@ -496,16 +496,26 @@ jobs:
         env:
           RULES_WEB_COMPARE: "1"
         run: pnpm web:test
-      # The page as one file, opened from disk in Chrome with a folder (ui/e2e-web/): not one request, not one violation
-      # of its own policy.
-      - name: The page (one file) in Chrome from disk, without a request
+      # Playwright's own builds, kept in the tool cache of the runner; they read a folder through an input
+      # (ui/playwright.web.config.ts).
+      - name: Firefox and WebKit for the page
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: ui
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/ms-playwright
+        run: pnpm exec playwright install firefox webkit
+      # The page as one file, opened from disk with a folder (ui/e2e-web/): not one request, not one violation of its own
+      # policy.
+      - name: The page (one file) in Chrome, Firefox and WebKit from disk, without a request
         id: e2e
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: ui
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/ms-playwright
         run: |
           pnpm web:build
           pnpm web:e2e
-      # Not strict: Chrome and Playwright keep caches of their own in the temp dir.
+      # Not strict: the browsers and Playwright keep caches of their own in the temp dir.
       - name: The tests left nothing in the temp dir
         if: ${{ !cancelled() && steps.test.outcome == 'success' && steps.e2e.outcome == 'success' }}
         run: python tools/check-temp-leftovers.py --dir "$JOB_TEMP"
