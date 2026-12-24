@@ -53,6 +53,13 @@ It is **not** a place to run the checks or to let an agent work the manual rules
 
 The planning notes live outside this repository, in the maintainer's task vault.
 
+## Without an installation
+
+The page also exists as one file, `rules.html`: it is opened from disk in a browser, reads and writes the folder of the rules
+vault you choose, and needs no hub, no server and no Neovim. Every green state of `main` that changes it is put into the
+repository `rules-web` (private); `pnpm --dir ui web:build` makes it from a checkout. What it can and cannot do:
+[docs/WEB.md](docs/WEB.md).
+
 ## Layout
 
 ```

@@ -12,6 +12,10 @@ pnpm --dir ui web:build      # ui/dist-web/rules.html and SHA256SUMS
 The build takes the engine from the commits of `engine.lock`, out of the checkouts `RULES_ENGINE_DIR` and `LIB_NVIM_DIR`
 (else `$REPOS_DIR/rules.nvim` and `$REPOS_DIR/lib.nvim`).
 
+A built page is in the repository `WKDSteve/rules-web` (private) with its `SHA256SUMS`: clone it, open `rules.html`, and
+update with `git pull`. The workflow `web.yml` puts it there after a green CI run of `main`, when something of the page
+changed; the comment at the top of the file names the commit it was built from.
+
 ## Using it
 
 - The folder is the one with `rulesets` in it. Read are its `.md` files, its `.rules.json` and the
@@ -57,6 +61,7 @@ Neovim it uses. The worker, the stand-in, the folder and the packer come from ap
 | `ui/web/engine-bundle.mjs` | the Lua sources of the pinned commits; a module that is missing refuses the build |
 | `ui/web/rules_web.lua` | the door of the engine: `rules.api`, and the texts for the search |
 | `ui/web/pack.mjs` | the single file, its policy and the notices of what it carries |
+| `tools/web-decide.mjs`, `tools/web-publish.mjs` | whether and how `web.yml` publishes to `rules-web` |
 | `ui/src/web/` | the hub of the page, what may be written (`ops.ts`), the folder (`session.ts`), the way in |
 
 ## What it may do
