@@ -6,15 +6,26 @@
 // What a page without a server does not have is answered as the hub answers it where it has none: no editor to open a
 // file in, no start at login, no project (so no waivers), no other app of the family.
 //
-// This variant reads only: `ops` and `sources/class` are refused. No check of a rule is ever run: the contract has no call
-// for it, and `METHODS` names the calls this file makes.
+// A write is judged here (`ops.ts`) and done by the session, which puts what the engine changed into the folder. A folder
+// that came as a copy has no session that writes: `ops` and `sources/class` are refused. No check of a rule is ever run:
+// the contract has no call for it, and `Method` names the calls this file makes.
 
 import type { CallResult } from 'appkit-web/lua-vm';
-import { SourcePolicy, type SourceFile } from './classes';
+import { applyChange, isLoosening, parseChange, SourcePolicy, type SourceFile } from './classes';
+import { checkOpsRequest, refusalOf, type Places } from './ops';
 import { corpusOf, parseQuery, parseRequest, search as searchCorpus, type Corpus } from './search';
 
 /** Everything the page asks the engine (`bodies` is the door's own, web/rules_web.lua). */
 export type Method = 'hello' | 'snapshot' | 'rule' | 'next_id' | 'rulesets' | 'groupings' | 'views' | 'bodies';
+
+/** What came of a write (`FolderSession.write`). */
+export type WriteOutcome =
+  /** The engine's `rules.result`; `changed`: files were written into the folder. */
+  | { kind: 'done'; text: string; changed: boolean }
+  /** The engine refused the request as a whole. */
+  | { kind: 'refused'; result: CallResult }
+  /** Not, or not wholly, written; the page may stand on another state than before. */
+  | { kind: 'failed'; status: number; code: string; message: string };
 
 export interface HubDeps {
   /** Ask the engine. A refusal is a result with a `code`; a throw is an engine that could not answer. */
@@ -25,6 +36,10 @@ export interface HubDeps {
   version: string;
   /** The data classes of the chosen folder, as the browser keeps them. */
   policy(): SourcePolicy;
+  /** Take the policy over and keep it; throws when it cannot be kept. Without it the page only reads. */
+  setPolicy?(next: SourcePolicy): Promise<void>;
+  /** Carry out a request of `ops` that was judged already. Without it the page only reads. */
+  write?(request: string): Promise<WriteOutcome>;
   /** Look at the folder again; what is found is told with `notify`. */
   rescan(): void;
   /** The most text of the rules the search holds; for a test. */
@@ -120,13 +135,11 @@ export function familyOf(query: string): { family: string | null } | string {
 }
 
 /** What the routes read of a snapshot (`read_held` of the hub). */
-interface Held {
+interface Held extends Places {
   text: string;
   etag: string | null;
   rev: string | null;
   ids: Set<string>;
-  /** The files with their number of rules; null when the snapshot does not tell them right. */
-  files: SourceFile[] | null;
 }
 
 function filesOf(value: unknown): SourceFile[] | null {
@@ -141,21 +154,36 @@ function filesOf(value: unknown): SourceFile[] | null {
   return out;
 }
 
+/** The places of the retired rules; none when the list is not right. */
+function retiredOf(value: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const rule of Array.isArray(value) ? (value as unknown[]) : []) {
+    if (!isRecord(rule) || typeof rule['id'] !== 'string') return new Map();
+    if (typeof rule['source'] === 'string') out.set(rule['id'], rule['source']);
+  }
+  return out;
+}
+
 /** null without a list of rules that all have an id. */
 export function readHeld(text: string): Held | null {
   const doc = parsed(text);
   if (!isRecord(doc) || !Array.isArray(doc['rules'])) return null;
   const ids = new Set<string>();
+  const places = new Map<string, string>();
   for (const rule of doc['rules'] as unknown[]) {
     if (!isRecord(rule) || typeof rule['id'] !== 'string') return null;
     ids.add(rule['id']);
+    if (typeof rule['source'] === 'string') places.set(rule['id'], rule['source']);
   }
-  const { digest, rev } = doc;
+  const { digest, rev, source } = doc;
   return {
     text,
     etag: typeof digest === 'string' && /^[A-Za-z0-9:]{1,128}$/.test(digest) ? digest : null,
     rev: typeof rev === 'string' ? rev : null,
     ids,
+    places,
+    retired: retiredOf(doc['retired']),
+    first: isRecord(source) && typeof source['id'] === 'string' ? source['id'] : null,
     files: filesOf(doc['sources']),
   };
 }
@@ -171,7 +199,7 @@ const engineFailed = (): Response => errorBody(502, 'engine_failed', 'the engine
 const noQuery = (query: string): Response | null =>
   query === '' ? null : errorBody(400, 'bad_query', 'this route takes no query');
 const readOnly = (): Response =>
-  errorBody(403, 'write_refused', 'this page shows the rules and does not write them yet; change them in Neovim or the app');
+  errorBody(403, 'write_refused', 'this browser gave the page a copy of the folder, which it cannot write');
 
 export function createWebHub(deps: HubDeps): WebHub {
   const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
@@ -356,7 +384,60 @@ export function createWebHub(deps: HubDeps): WebHub {
     }
   }
 
-  function post(name: string): Response {
+  function drop(): void {
+    held = null;
+    corpus = null;
+    tell('event: resync\ndata: {}\n\n');
+  }
+
+  /** `ops`: judged against the held snapshot, then carried out. */
+  async function ops(body: string): Promise<Response> {
+    if (!deps.write) return readOnly();
+    const asked = checkOpsRequest(body);
+    if (typeof asked === 'string') return errorBody(400, 'bad_request', asked);
+    const at = await current();
+    if (at instanceof Response) return at;
+    const refusal = refusalOf(deps.policy(), at, asked.request);
+    if (refusal) return errorBody(refusal.status, refusal.code, refusal.message);
+    let outcome: WriteOutcome;
+    try {
+      outcome = await deps.write(body);
+    } catch {
+      drop();
+      return engineFailed();
+    }
+    // Told before the answer, so that the next read of the page is the new state.
+    if (outcome.kind === 'failed' || (outcome.kind === 'done' && outcome.changed)) drop();
+    if (outcome.kind === 'refused') return failureResponse(outcome.result);
+    if (outcome.kind === 'done') return respond(200, outcome.text);
+    return errorBody(outcome.status, outcome.code, outcome.message);
+  }
+
+  // One change of a class at a time: read the policy in force, change it, keep it.
+  let classing: Promise<unknown> = Promise.resolve();
+
+  async function setClass(body: string): Promise<Response> {
+    if (!deps.setPolicy) return readOnly();
+    const change = parseChange(body);
+    if (change === null) return errorBody(400, 'bad_request', 'the body is not a change of a class');
+    // Best effort, as in the hub: without a snapshot the keys alone are asked.
+    const at = await current();
+    const files = at instanceof Response ? [] : (at.files ?? []).map((file) => file.path);
+    const old = deps.policy();
+    const next = applyChange(old, change);
+    if (typeof next === 'string') return errorBody(400, 'bad_request', next);
+    if (isLoosening(old, next, files) && !change.confirmed) {
+      return errorBody(409, 'confirm_needed', 'this releases more than before: ask again with confirm_loosen');
+    }
+    try {
+      await deps.setPolicy(next);
+    } catch {
+      return errorBody(500, 'write_failed', 'the browser did not keep the class');
+    }
+    return respond(200, JSON.stringify({ ok: true }));
+  }
+
+  async function post(name: string, body: string): Promise<Response> {
     switch (name) {
       case 'rescan':
         deps.rescan();
@@ -366,8 +447,12 @@ export function createWebHub(deps: HubDeps): WebHub {
       case 'autostart':
         return errorBody(404, 'autostart_unavailable', 'this page has no login entry');
       case 'ops':
-      case 'sources/class':
-        return readOnly();
+        return ops(body);
+      case 'sources/class': {
+        const mine = classing.then(() => setClass(body));
+        classing = mine.catch(() => {});
+        return mine;
+      }
       default:
         return errorBody(404, 'not_found', 'no such route');
     }
@@ -386,7 +471,7 @@ export function createWebHub(deps: HubDeps): WebHub {
     }
     if (!url.pathname.startsWith(NS)) return errorBody(404, 'not_found', 'no such route');
     const name = url.pathname.slice(NS.length);
-    return method === 'GET' ? get(name, query, init) : post(name);
+    return method === 'GET' ? get(name, query, init) : post(name, typeof init?.body === 'string' ? init.body : '');
   }
 
   function tell(message: string): void {
@@ -402,11 +487,7 @@ export function createWebHub(deps: HubDeps): WebHub {
       init?.signal?.throwIfAborted();
       return response;
     },
-    notify: () => {
-      held = null;
-      corpus = null;
-      tell('event: resync\ndata: {}\n\n');
-    },
+    notify: drop,
     close: () => {
       for (const controller of streams) controller.close();
       streams.clear();

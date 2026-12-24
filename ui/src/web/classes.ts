@@ -207,6 +207,45 @@ export function loosensDefault(old: SourcePolicy, next: SourcePolicy): boolean {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A change of one key or of the default (`policy.rs` of the hub); `class` null takes it away. */
+export interface Change {
+  /** null: the default. */
+  key: string | null;
+  class: Class | null;
+  confirmed: boolean;
+}
+
+/** The change a body asks for, or null when it is none: a field it does not know, or not exactly one target. */
+export function parseChange(body: string): Change | null {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!isRecord(doc)) return null;
+  if (Object.keys(doc).some((name) => !['key', 'default', 'class', 'confirm_loosen'].includes(name))) return null;
+  const { key = null, default: fallback = false, class: cls = null, confirm_loosen: confirmed = false } = doc;
+  if (key !== null && typeof key !== 'string') return null;
+  if (typeof fallback !== 'boolean' || typeof confirmed !== 'boolean') return null;
+  if (cls !== null && !isClass(cls)) return null;
+  return (key !== null) === fallback ? null : { key, class: cls, confirmed };
+}
+
+/** The policy after the change, or why it is not one. */
+export const applyChange = (old: SourcePolicy, change: Change): SourcePolicy | string =>
+  change.key === null ? old.withDefault(change.class) : old.withKey(change.key, change.class);
+
+/**
+ * Does the change release more than the policy in force did? The strictest key wins, so a change of one key can decide
+ * the class of files another key holds back: every key of both policies and every file (by its `source`) is asked.
+ */
+export function isLoosening(old: SourcePolicy, next: SourcePolicy, files: readonly string[]): boolean {
+  if (loosensDefault(old, next)) return true;
+  const keys = [...old.keys, ...next.keys].map(([key]) => key);
+  return [...keys, ...files].some((source) => loosens(old, next, source));
+}
+
 /** The policy a kept text says, or why it is not usable. Only the form of `toText` is taken (see the head). */
 export function parsePolicy(text: string): SourcePolicy | string {
   if (text.length > MAX_TEXT) return `larger than ${MAX_TEXT / 1024} KiB`;

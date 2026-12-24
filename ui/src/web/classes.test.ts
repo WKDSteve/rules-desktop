@@ -4,7 +4,18 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../../../crates/rules-hub/tests/fixtures/hub/sources.json';
 import { snapshotDoc } from '../lib/fixtures';
-import { loosens, loosensDefault, MAX_KEYS, MAX_TEXT, parsePolicy, SourcePolicy, type Class } from './classes';
+import {
+  applyChange,
+  isLoosening,
+  loosens,
+  loosensDefault,
+  MAX_KEYS,
+  MAX_TEXT,
+  parseChange,
+  parsePolicy,
+  SourcePolicy,
+  type Class,
+} from './classes';
 
 function policy(keys: [string, Class][], fallback: Class | null = null): SourcePolicy {
   const made = SourcePolicy.of(keys, fallback);
@@ -253,5 +264,67 @@ describe('a change', () => {
     expect(loosensDefault(none, none.withDefault('internal'))).toBe(true);
     expect(loosensDefault(none, none.withDefault('private'))).toBe(false);
     expect(loosensDefault(none.withDefault('public'), none)).toBe(false);
+  });
+});
+
+// The cases of `crates/rules-hub/src/policy.rs`.
+describe('a change of a class', () => {
+  const change = (key: string | null, cls: Class | null) => ({ key, class: cls, confirmed: false });
+  const loosening = (old: SourcePolicy, key: string | null, cls: Class | null, files: string[] = []): boolean =>
+    isLoosening(old, applyChange(old, change(key, cls)) as SourcePolicy, files);
+
+  it('is read strictly: exactly one target, a class that is one, no other field', () => {
+    expect(parseChange('{"key":"a","class":"private"}')).toEqual(change('a', 'private'));
+    expect(parseChange('{"key":"a","class":null}')).toEqual(change('a', null));
+    expect(parseChange('{"default":true,"class":"internal","confirm_loosen":true}')).toEqual({ ...change(null, 'internal'), confirmed: true });
+    for (const bad of [
+      '{',
+      '[]',
+      'null',
+      '{"class":"public"}',
+      '{"key":"a","default":true,"class":"public"}',
+      '{"key":"a","class":"private","path":"C:/x"}',
+      '{"key":"a","class":"secret"}',
+      '{"key":"a","class":"unclassified"}',
+      '{"key":7,"class":"public"}',
+      '{"default":"yes","class":"public"}',
+      '{"key":"a","class":"public","confirm_loosen":1}',
+    ]) {
+      expect(parseChange(bad), bad).toBeNull();
+    }
+  });
+
+  it('of a key that is none is refused', () => {
+    const old = policy([['a', 'internal']]);
+    for (const key of ['bad key', 'a#2']) expect(typeof applyChange(old, change(key, 'public')), key).toBe('string');
+  });
+
+  it('that releases more is a loosening, one that holds back more is not', () => {
+    const old = policy([['a', 'internal'], ['p', 'private']], 'internal');
+    expect(loosening(old, 'a', 'public')).toBe(true);
+    expect(loosening(old, 'p', 'internal')).toBe(true);
+    // A key taken away falls back to the default.
+    expect(loosening(old, 'p', null)).toBe(true);
+    expect(loosening(old, 'a', null)).toBe(false);
+    expect(loosening(old, 'a', 'private')).toBe(false);
+    expect(loosening(old, 'a', 'internal')).toBe(false);
+    expect(loosening(old, null, null)).toBe(false);
+    const closed = policy([]);
+    expect(loosening(closed, 'n', 'public')).toBe(true);
+    expect(loosening(closed, null, 'internal')).toBe(true);
+  });
+
+  it('that frees what a stricter key held back is a loosening', () => {
+    const old = policy([['lua', 'private'], ['lua/x', 'public']]);
+    expect(loosening(old, 'lua', null)).toBe(true);
+    expect(loosening(old, 'lua', 'public')).toBe(true);
+    // The other name of the same rule set: only a file of the snapshot shows it.
+    const files = ['wkdbook-Lua/Checklists/a.md'];
+    expect(loosening(policy([['Checklists', 'private']], 'public'), 'Checklists', null, files)).toBe(true);
+    // Of the keys alone each is still held back by the other one; the file is not.
+    const masked = policy([['Checklists', 'private'], ['x/Checklists', 'private']], 'public');
+    expect(loosening(masked, 'Checklists', 'public')).toBe(false);
+    expect(loosening(masked, 'Checklists', 'public', files)).toBe(true);
+    expect(loosening(old, 'lua/x', 'private', files)).toBe(false);
   });
 });

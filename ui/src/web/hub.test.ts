@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, Hub } from '../lib/api';
 import { errorDoc, goldenText, groupingsDoc, rulesetsDoc, snapshotDoc, viewsDoc } from '../lib/fixtures';
 import { SourcePolicy, type Class } from './classes';
-import { createWebHub, familyOf, ruleId, SESSION, type HubDeps, type Method } from './hub';
+import { createWebHub, familyOf, ruleId, SESSION, type HubDeps, type Method, type WriteOutcome } from './hub';
 import type { Hit } from './search';
 
 type Answer = string | CallResult | (() => string | CallResult | Promise<string | CallResult>);
@@ -279,7 +279,7 @@ describe('what the page is', () => {
     expect(h.calls).toEqual([]);
   });
 
-  it('writes nothing', async () => {
+  it('writes nothing when the folder came as a copy', async () => {
     const h = setup();
     for (const route of ['ops', 'sources/class']) {
       const r = await h.post(route, { ops: [{ op: 'retire', id: 'DEP-01' }] });
@@ -476,4 +476,107 @@ describe('the search', () => {
 
 it('the golden error document is a refusal of this shape', () => {
   expect(errorDoc()).toMatchObject({ code: 'not_found' });
+});
+
+describe('a write', () => {
+  const OPEN = SourcePolicy.of([['Checklists', 'internal' as Class]]) as SourcePolicy;
+  const RESULT = '{"kind":"rules.result","results":[]}';
+  const SET = { ops: [{ op: 'set', id: 'DEP-01', patch: {} }] };
+
+  function writable(outcome: WriteOutcome | (() => Promise<WriteOutcome>), answers = {}) {
+    const requests: string[] = [];
+    const h = setup(answers, {
+      policy: () => OPEN,
+      write: async (request) => {
+        requests.push(request);
+        return typeof outcome === 'function' ? outcome() : outcome;
+      },
+    });
+    return { ...h, requests };
+  }
+
+  it('is judged before it is carried out, and answered with the document of the engine', async () => {
+    const h = writable({ kind: 'done', text: RESULT, changed: true });
+    const r = await h.post('ops', SET);
+    expect([r.status, await r.text()]).toEqual([200, RESULT]);
+    expect(h.requests).toEqual([JSON.stringify(SET)]);
+    for (const [body, status, code] of [
+      [{ ops: [] }, 400, 'bad_request'],
+      [{ ops: [{ op: 'set', id: 'NOPE-1' }] }, 404, 'not_found'],
+      [{ ops: [{ op: 'waive', id: 'DEP-01' }] }, 409, 'no_project'],
+    ] as const) {
+      const refused = await h.post('ops', body);
+      expect(refused.status).toBe(status);
+      expect((await errorOf(refused)).code).toBe(code);
+    }
+    expect((await h.web.fetch('/api/rules/ops', { method: 'POST' })).status).toBe(400);
+    expect(h.requests).toHaveLength(1);
+  });
+
+  it('into a rule set without a class is refused', async () => {
+    const h = writable({ kind: 'done', text: RESULT, changed: true });
+    const closed = setup({}, { write: () => Promise.reject(new Error('asked')) });
+    const r = await closed.post('ops', SET);
+    expect([r.status, (await errorOf(r)).code]).toEqual([403, 'write_refused']);
+    expect(h.requests).toEqual([]);
+  });
+
+  it('that changed the folder, or may have, is followed by a new snapshot; one that did not is not', async () => {
+    const failed: WriteOutcome = { kind: 'failed', status: 409, code: 'folder_changed', message: 'm' };
+    for (const [outcome, status, reads] of [
+      [{ kind: 'done', text: RESULT, changed: true }, 200, 2],
+      [{ kind: 'done', text: RESULT, changed: false }, 200, 1],
+      [{ kind: 'refused', result: refusal('invalid_argument') }, 400, 1],
+      [failed, 409, 2],
+      [() => Promise.reject(new Error('worker gone')), 502, 2],
+    ] as [WriteOutcome | (() => Promise<WriteOutcome>), number, number][]) {
+      const h = writable(outcome);
+      expect((await h.post('ops', SET)).status).toBe(status);
+      await h.get('snapshot');
+      expect(h.asked('snapshot'), String(status)).toBe(reads);
+    }
+  });
+});
+
+describe('a change of a class', () => {
+  function classing(keep: (next: SourcePolicy) => Promise<void> = async () => {}, answers = {}) {
+    let policy = SourcePolicy.NONE;
+    const h = setup(answers, {
+      policy: () => policy,
+      setPolicy: async (next) => {
+        await keep(next);
+        policy = next;
+      },
+    });
+    return { ...h, hub: new Hub(h.web.fetch), policy: () => policy };
+  }
+
+  it('that releases more is asked about first, then in force at once', async () => {
+    const h = classing();
+    const change = { key: 'Checklists', class: 'internal' as Class };
+    await expect(h.hub.setClass(change)).rejects.toMatchObject({ status: 409, code: 'confirm_needed' });
+    expect(h.policy().keys).toEqual([]);
+    await h.hub.setClass({ ...change, confirm_loosen: true });
+    expect((await h.hub.sources()).unclassified).toEqual([]);
+    await h.hub.setClass({ key: 'Checklists', class: 'private' });
+    expect(h.policy().keys).toEqual([['Checklists', 'private']]);
+  });
+
+  it('that is none, or that the browser does not keep, changes nothing', async () => {
+    const h = classing(() => Promise.reject(new Error('quota')));
+    for (const body of [{}, { key: 'a', class: 'x' }, { key: 'bad key', class: 'public', confirm_loosen: true }]) {
+      const r = await h.post('sources/class', body);
+      expect([r.status, (await errorOf(r)).code], JSON.stringify(body)).toEqual([400, 'bad_request']);
+    }
+    const r = await h.post('sources/class', { key: 'a', class: 'public', confirm_loosen: true });
+    expect([r.status, (await errorOf(r)).code]).toEqual([500, 'write_failed']);
+    expect(h.policy().keys).toEqual([]);
+  });
+
+  it('works without a snapshot, and two at once both hold', async () => {
+    const h = classing(() => new Promise((resolve) => setTimeout(resolve, 1)), { snapshot: refusal('io') });
+    const post = (key: string) => h.post('sources/class', { key, class: 'public', confirm_loosen: true });
+    expect((await Promise.all([post('a'), post('b')])).map((r) => r.status)).toEqual([200, 200]);
+    expect(h.policy().keys.map(([key]) => key)).toEqual(['a', 'b']);
+  });
 });

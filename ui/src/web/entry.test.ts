@@ -177,6 +177,8 @@ describe('the classes of a folder', () => {
     expect((await store.load('id1')).shown('alpha/A.md')).toBe('internal');
     expect((await store.load('id2')).shown('alpha/A.md')).toBe('unclassified');
     expect((await store.load(null)).keys).toEqual([]);
+    await store.save('id2', policy);
+    expect((await store.load('id2')).keys).toEqual(policy.keys);
     await store.forget('id1');
     expect((await store.load('id1')).keys).toEqual([]);
   });

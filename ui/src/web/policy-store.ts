@@ -27,6 +27,11 @@ export class PolicyStore {
     return typeof policy === 'string' ? SourcePolicy.NONE : policy;
   }
 
+  /** Keep the classes of a folder. Throws when the browser does not keep them. */
+  async save(folder: string, policy: SourcePolicy): Promise<void> {
+    await this.kv.put(keyOf(folder), policy.toText());
+  }
+
   async forget(folder: string): Promise<void> {
     await this.kv.put(keyOf(folder), null);
   }
