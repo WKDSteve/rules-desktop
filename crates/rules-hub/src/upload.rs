@@ -161,8 +161,11 @@ const SCREENSHOTS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp"];
 const VIDEOS: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi", "ogv", "3gp"];
 /// Documents, data and archives a person attaches to a rule. No `md`: the engine reads every Markdown file below a rule
 /// set as a document of rules and refuses one. Nothing a system runs when it is opened (`exe`, `bat`,
-/// `cmd`, `com`, `scr`, `msi`, `ps1`, `vbs`, `jar`, `lnk`, `sh`, `apk`, `dll`) and nothing a browser runs (`html`, `htm`,
-/// `xhtml`, `js`, `mjs`): they are not on any list, so they are refused.
+/// `cmd`, `com`, `scr`, `msi`, `ps1`, `vbs`, `jar`, `lnk`, `sh`, `apk`, `dll`) and no page or script of a browser (`html`,
+/// `htm`, `xhtml`, `js`, `mjs`): they are not on any list, so they are refused. Two that are taken can carry a script all
+/// the same when somebody opens the file itself in a browser: `svg` (with the pictures) and `xml`. The hub never serves
+/// an attached file, so nothing of them runs in its origin; a preview, should one come, shows an `svg` as an `<img>` only
+/// or sends it with `Content-Disposition: attachment` and a policy of its own.
 const DOCUMENTS: &[&str] = &[
     "pdf", "txt", "log", "csv", "tsv", "json", "jsonl", "yaml", "yml", "toml", "xml", "ini",
     "conf", "diff", "patch", "sql", "ics", "vcf", "eml", "rtf", "odt", "ods", "odp", "doc", "docx",
