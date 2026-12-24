@@ -7,10 +7,11 @@ visibility: public
 # lib.nvim).
 @common = tools,.github,.gitattributes,engine.lock,Cargo.toml,Cargo.lock,deny.toml,rustfmt.toml,ui/package.json,ui/pnpm-lock.yaml,ui/pnpm-workspace.yaml,.mwgrc
 
-ui = @common,ui
+# The page holds README.md and docs/*.md (ui/src/lib/docTexts.ts), so a change of the docs changes the page.
+ui = @common,ui,README.md,docs
 # The binary embeds ui/dist, so the Rust tests read the page too.
 rust = @common,crates,scripts,assets,ui
 # The browser tests and the test sheets run the built binary.
-e2e = @common,crates,scripts,assets,ui,TESTS,.testing.lua
+e2e = @common,crates,scripts,assets,ui,TESTS,.testing.lua,README.md,docs
 # No paths: hygiene runs for every new tree (it is the cheap one, and it reads the whole tree).
 hygiene =
