@@ -8,7 +8,7 @@ import { Preferences, StreamSession } from 'appkit-ui/session';
 import { signOut } from 'appkit-ui/signout';
 import type { SseMessage } from 'appkit-ui/sse';
 import { readIntent } from './intent';
-import { ApiError, type ClassChange, type Hub, type HubSources } from './api';
+import { ApiError, type About, type ClassChange, type Hub, type HubSources } from './api';
 import type { Groupings, Rule, RuleSummary, Rulesets, Snapshot, Views, Waivers } from './contract';
 import { isViewOp, type ViewDef } from './views';
 import { familyRows, type FamilyRow } from './families';
@@ -251,6 +251,15 @@ export class App {
     // Only actions are remembered: a key that is not one is not read back, so a rule id never comes back from the profile.
     this.frecency = parseFrecency(safe(() => env.prefs.getItem(PREF_KEYS.frecency)), ['action:']);
     this.conflictMode = parseConflictMode(safe(() => env.prefs.getItem(PREF_KEYS.conflictMode)));
+  }
+
+  /** What the hub says of itself and of its engine, for the window "Versions"; null when it does not answer. */
+  async about(): Promise<About | null> {
+    try {
+      return await this.env.hub.about();
+    } catch {
+      return null;
+    }
   }
 
   // ── derived ───────────────────────────────────────────────────────────

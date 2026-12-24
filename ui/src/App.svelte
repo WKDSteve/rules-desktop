@@ -16,7 +16,8 @@
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
   import { keymap, type ChordState } from './lib/keys';
-  import { DOC_LIST, LICENSE, loadDocs, ONLINE_DOCS, REPO_URL } from './lib/docs';
+  import { DOC_LIST, LICENSE, loadDocs, loadVersions, ONLINE_DOCS, REPO_URL } from './lib/docs';
+  import type { Versions } from 'appkit-ui/versions';
   import { viewTab } from './lib/viewTabs';
   import Detail from './views/Detail.svelte';
   import Families from './views/Families.svelte';
@@ -54,6 +55,25 @@
     }
     docsAt = id;
     docsOpen = true;
+  }
+  // The window "Versions": what the build knows, and what the hub says of itself and its engine when it is asked.
+  let versionsOpen = $state(false);
+  let versionsData = $state.raw<Versions | null>(null);
+  let versionsParts = $state.raw<Awaited<ReturnType<typeof loadVersions>> | null>(null);
+  async function openVersions(): Promise<void> {
+    let parts: NonNullable<typeof versionsParts>;
+    try {
+      parts = versionsParts ??= await loadVersions();
+    } catch {
+      app.notice = { key: 'notice.docs_failed' };
+      return;
+    }
+    versionsData = parts.versionsOf(await app.about(), __BUILD__, app.web === null ? 'desktop' : 'web', parts.systemOf(navigator), {
+      neovim: (version) => t('versions.neovim', { version }),
+      noCommit: t('versions.no_commit'),
+      problem: (word) => t('versions.problem', { word }),
+    });
+    versionsOpen = true;
   }
   const LANG_NAMES: Record<Lang, string> = { de: 'Deutsch', en: 'English' };
   const THEMES: readonly Theme[] = ['auto', 'light', 'dark'];
@@ -170,6 +190,7 @@
           hint: t('hint.help.online'),
           onselect: () => void window.open(doc.url, '_blank', 'noopener,noreferrer'),
         })),
+        { kind: 'action' as const, label: t('menu.versions'), onselect: () => void openVersions() },
       ],
     },
   ]);
@@ -242,6 +263,15 @@
   {/if}
 </header>
 
+{#if versionsParts && versionsData}
+  <versionsParts.Dialog
+    open={versionsOpen}
+    versions={versionsData}
+    labels={versionsParts.labels((key) => lookup(kitTexts[app.lang], key))}
+    close={kit('kit.dismiss')}
+    onclose={() => (versionsOpen = false)}
+  />
+{/if}
 {#if docs}
   <docs.Dialog
     open={docsOpen}

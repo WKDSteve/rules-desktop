@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+import { buildInfo } from './src/lib/buildInfo';
 import { entriesOf, NOT_IN_HELP } from './src/lib/docTitles';
 import { bundledPackages } from './web/bundled-packages.mjs';
 
@@ -18,6 +19,13 @@ const docIndex = entriesOf(
   ]),
 ).map(({ id, title }) => ({ id, title }));
 
+// What this build is made of, for the window "Versions": the commit and the release come from the workflow that builds.
+const build = buildInfo(process.env, {
+  engineLock: text('../engine.lock')[1],
+  packageJson: text('./package.json')[1],
+  pnpmLock: text('./pnpm-lock.yaml')[1],
+});
+
 const test = {
   environment: 'node' as const,
   // e2e/*.test.ts: the cleanup of the browser tests, checked without a hub (the browser tests are e2e/*.spec.ts).
@@ -29,7 +37,7 @@ const test = {
 const hub = defineConfig({
   plugins: [svelte()],
   base: './',
-  define: { __DOC_INDEX__: JSON.stringify(docIndex) },
+  define: { __DOC_INDEX__: JSON.stringify(docIndex), __BUILD__: JSON.stringify(build) },
   build: {
     outDir: 'dist',
     target: 'es2022',
@@ -47,6 +55,7 @@ const web = defineConfig({
   base: './',
   define: {
     __DOC_INDEX__: JSON.stringify(docIndex),
+    __BUILD__: JSON.stringify(build),
     __WEB_VERSION__: JSON.stringify(process.env['WEB_VERSION'] ?? 'dev'),
   },
   build: {
