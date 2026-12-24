@@ -44,6 +44,10 @@ pub const ROUTES: &[(&str, MakeRoute)] = &[
     ("autostart", || get(autostart_get).post(autostart_set)),
     ("next_id", || get(crate::write::next_id)),
     ("ops", || post(crate::write::ops)),
+    // The body is a file, read as a stream and counted by the handler: the limit of a JSON body is not its limit.
+    ("upload", || {
+        post(crate::upload::upload).layer(axum::extract::DefaultBodyLimit::disable())
+    }),
     ("waivers", || get(crate::write::waivers)),
     ("rulesets", || get(crate::write::rulesets)),
     ("groupings", || get(crate::write::groupings)),
@@ -431,6 +435,7 @@ mod tests {
                 "autostart",
                 "next_id",
                 "ops",
+                "upload",
                 "waivers",
                 "rulesets",
                 "groupings",

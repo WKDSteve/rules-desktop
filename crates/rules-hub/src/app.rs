@@ -290,6 +290,8 @@ pub async fn serve(opts: ServeOptions) -> Result<(), String> {
         ui: ui.clone(),
         project: project.clone(),
         config_dir: Some(dir.clone()),
+        upload_dir: Some(dir.join("uploads")),
+        upload_max_bytes: None,
         watch: state.vault.clone().map(|vault| Watch {
             vault,
             refresh: RefreshOptions::default(),

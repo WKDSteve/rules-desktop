@@ -267,6 +267,8 @@ async fn start_login(
         ui: rules_hub::ui::UiFiles::none(),
         project,
         config_dir,
+        upload_dir: None,
+        upload_max_bytes: None,
     })
     .await
     .expect("the hub starts");
@@ -358,10 +360,11 @@ async fn every_route_of_the_table_is_served_to_a_session_and_to_nobody_else() {
     for name in rules_hub::DATA_ROUTES.iter() {
         let without = get(&hub.server, &route(name), None).await;
         assert_eq!(without.status, 401, "{name}: {without:?}");
-        // The stream does not end and the rescan is a POST: both are tried on their own below.
+        // The stream does not end and the rescan is a POST: both are tried on their own below (`upload` in
+        // `tests/upload.rs`).
         if matches!(
             *name,
-            "events" | "rescan" | "open" | "ops" | "sources/class" | "autostart"
+            "events" | "rescan" | "open" | "ops" | "upload" | "sources/class" | "autostart"
         ) {
             continue;
         }
@@ -1124,6 +1127,8 @@ async fn the_page_of_a_folder_is_served_to_everybody_and_nothing_else_of_it() {
         ui: rules_hub::ui::UiFiles::load(&dir).unwrap(),
         project: None,
         config_dir: None,
+        upload_dir: None,
+        upload_max_bytes: None,
     })
     .await
     .unwrap();

@@ -29,6 +29,7 @@ pub mod settings;
 pub mod sources;
 pub mod store;
 pub mod ui;
+pub mod upload;
 pub mod watch;
 pub mod write;
 
@@ -128,6 +129,11 @@ pub struct Start {
     /// The config folder, where `sources.json` is kept and, when the person changes a class on the page, written; `None`:
     /// the hub keeps no such file and says so.
     pub config_dir: Option<std::path::PathBuf>,
+    /// The folder a file of the page is written to before the engine takes it (a folder of the hub's own); `None`: the
+    /// `upload` route says the hub takes no files.
+    pub upload_dir: Option<std::path::PathBuf>,
+    /// The largest file one upload takes; `None`: [`upload::DEFAULT_UPLOAD_MAX_BYTES`].
+    pub upload_max_bytes: Option<u64>,
     /// The files of the page; [`ui::UiFiles::none`] serves the placeholder page of the core.
     pub ui: ui::UiFiles,
 }
@@ -139,6 +145,10 @@ pub struct Start {
 /// When the address is not loopback or cannot be bound.
 pub async fn start(s: Start) -> std::io::Result<RunningServer> {
     let max_age = s.limits.snapshot_max_age;
+    // What a hub that was killed left of a transfer goes at the next start.
+    if let Some(dir) = &s.upload_dir {
+        upload::sweep_leftovers(dir);
+    }
     serve(
         ServeParts {
             addr: s.addr,
@@ -152,13 +162,15 @@ pub async fn start(s: Start) -> std::io::Result<RunningServer> {
             build_id: BUILD,
             // `ops` takes writes and dry runs (only its body tells them apart: the writes are counted again,
             // strictly, by the handler) and has the coarse limit of the writes.
-            guard_rules: GuardRules::new(IDENTITY.route("hello"), [IDENTITY.route("ops")]),
+            guard_rules: GuardRules::new(IDENTITY.route("hello"), [IDENTITY.route("ops")])
+                .with_upload_path(IDENTITY.route("upload")),
             ui: Arc::new(s.ui),
             runtime: RulesRuntime::new(
                 s.engine, s.host, s.status, s.sources, max_age, s.watch, s.editor, s.login,
             )
             .with_project(s.project)
-            .with_config_dir(s.config_dir),
+            .with_config_dir(s.config_dir)
+            .with_uploads(s.upload_dir, s.upload_max_bytes),
             // There is one vault and no list to choose from, so this is never called.
             build: Arc::new(move |()| {
                 RulesRuntime::new(

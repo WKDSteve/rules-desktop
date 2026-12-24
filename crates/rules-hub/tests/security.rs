@@ -40,6 +40,8 @@ impl Subject for Rules {
             ui: rules_hub::ui::UiFiles::none(),
             project: None,
             config_dir: None,
+            upload_dir: None,
+            upload_max_bytes: None,
         }))
     }
 

@@ -46,6 +46,10 @@ pub struct RulesRuntime {
     pub(crate) login: Option<Arc<dyn crate::loginentry::LoginEntry>>,
     /// The project of the waivers (`config.json`), put into every waiver operation by the hub.
     pub(crate) project: Option<PathBuf>,
+    /// The folder a file of the page is written to before the engine takes it; none: the hub takes no files.
+    pub(crate) upload_dir: Option<PathBuf>,
+    /// The largest file one upload takes.
+    pub(crate) upload_max_bytes: u64,
     /// The indexer and the refresher; they end with the runtime.
     jobs: Mutex<Vec<JoinHandle<()>>>,
     // Kept alive: the refresher ends when every sender of hints is gone.
@@ -164,6 +168,14 @@ impl RulesRuntime {
         self
     }
 
+    /// Where uploads are kept on their way, and the largest one (none: [`crate::upload::DEFAULT_UPLOAD_MAX_BYTES`]).
+    #[must_use]
+    pub(crate) fn with_uploads(mut self, dir: Option<PathBuf>, max_bytes: Option<u64>) -> Self {
+        self.upload_dir = dir;
+        self.upload_max_bytes = max_bytes.unwrap_or(crate::upload::DEFAULT_UPLOAD_MAX_BYTES);
+        self
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         engine: Option<Arc<dyn Engine>>,
@@ -228,6 +240,8 @@ impl RulesRuntime {
             editor,
             login,
             project: None,
+            upload_dir: None,
+            upload_max_bytes: crate::upload::DEFAULT_UPLOAD_MAX_BYTES,
             jobs: Mutex::new(jobs),
             _hints: hints,
             _watcher: watcher,

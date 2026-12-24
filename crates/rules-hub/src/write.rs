@@ -25,6 +25,9 @@ use crate::sources::{Shown, SourcePolicy};
 /// The fields of a request of `ops` (the engine checks the rest, strictly).
 pub const OPS_FIELDS: [&str; 4] = ["schema", "client_op_id", "dry_run", "ops"];
 
+/// Fields of an operation that only the hub sets (the upload of a file, `upload.rs`): never taken from the page.
+pub const HUB_ONLY_FIELDS: [&str; 2] = ["upload_dir", "upload"];
+
 /// The most operations in one request (the engine's limit too).
 pub const OPS_MAX: usize = 100;
 
@@ -85,6 +88,16 @@ pub fn check_ops_request(body: &[u8]) -> Result<Value, String> {
             .ok_or_else(|| format!("ops[{}] has no op", i + 1))?;
         if !OPS_ALLOWED.contains(&name) {
             return Err(format!("ops[{}]: this operation is not served", i + 1));
+        }
+        // The engine trusts the folder it is told to take an upload from (`upload_dir`, `upload`): only the hub names
+        // it, in its own route (`upload.rs`). From the page it is refused wherever it stands, also in an operation that
+        // knows no such field, so that no later change of the engine or of this list opens a way to copy any file of
+        // the machine into a rule set.
+        if let Some(key) = HUB_ONLY_FIELDS.iter().find(|key| op.get(**key).is_some()) {
+            return Err(format!(
+                "ops[{}]: {key} is the hub's to set, not the page's",
+                i + 1
+            ));
         }
         // The rule sets of the vault change on their own: what a later operation of the same request would be judged
         // against (the held snapshot) would be out of date.

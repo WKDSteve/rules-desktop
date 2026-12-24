@@ -3,6 +3,6 @@
 # (read) and `rules-ops/1` (write), see rules-export.d.ts in rules.nvim.
 # Both checkouts are pinned by commit; CI reads `commit` and `lib_commit`.
 repo       = https://github.com/WKDSteve/rules.nvim
-commit     = cdfbe8c5194e3690b856a6344cef404ca6b68c23
+commit     = 05c2951f93ca168c1b10ab3ccd2a2da5b40a1557
 lib_repo   = https://github.com/WKDSteve/lib.nvim
-lib_commit = 60b409131e3ae789b1b72ce07818cf3fb0c244e4
+lib_commit = c8820cc3eb8afda8efca7dec1353733e0e3bc211
