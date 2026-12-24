@@ -468,9 +468,18 @@ mod tests {
             "http://127.0.0.1:17616/#pair=00ff00ff00ff00ff00ff00ff00ff00ff"
         ));
         // with the rule another app asked for
-        assert!(is_own_link(
-            "http://127.0.0.1:17616/#pair=00ff&view=rules&rule=LUA-01"
-        ));
+        let link = "http://127.0.0.1:17616/#pair=00ff&view=rules&rule=LUA-01";
+        assert!(is_own_link(link));
+        // The `&` and `#` of such a link reach the browser as they are: the kit hands the whole link over as one
+        // text (Windows: `ShellExecuteW`, no `cmd /c start`, no command line; elsewhere one argument of a list),
+        // and takes only links of the plain bytes it names, `&` and `#` among them. What a command line would
+        // split or expand is refused there before anything is started.
+        assert!(appkit_hub::browser::is_allowed(link, &[17616]), "{link}");
+        for split in [" ", "^", "\"", "|", "<", ">", ";", "`", "$(x)", "\\", "'"] {
+            let odd = format!("{link}{split}");
+            assert!(!is_own_link(&odd), "{odd:?}");
+            assert!(!appkit_hub::browser::is_allowed(&odd, &[17616]), "{odd:?}");
+        }
         for bad in [
             "http://127.0.0.1:17616/#pair=ab&view=rules&rule=LUA-01&x=1",
             "http://127.0.0.1:17616/#pair=ab&view=rules&rule=../x",
