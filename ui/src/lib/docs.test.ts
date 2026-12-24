@@ -1,3 +1,6 @@
+// The window that `loadDocs` loads with the texts. Named here so that Vite compiles it (with the Markdown reader of the
+// kit) while the file is collected: inside a test that work counts against its time limit and ran past it under load.
+import 'appkit-ui/DocsDialog.svelte';
 import { describe, expect, it } from 'vitest';
 import { DOC_LIST, loadDocs } from './docs';
 import { DOCS } from './docTexts';
