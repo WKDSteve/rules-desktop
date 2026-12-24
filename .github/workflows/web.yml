@@ -42,7 +42,9 @@ jobs:
       && github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: [self-hosted, windows]
-    timeout-minutes: 5
+    # Not 5: the runner's guard (its job-started hook) runs before the first step and counts, and with the machine
+    # under load it took up to 6 minutes (2026-12-24: three runs cancelled before a step ran).
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read # the CI runs of main: which commits are green
