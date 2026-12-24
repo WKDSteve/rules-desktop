@@ -4,6 +4,7 @@
 # Node
 node_modules/
 dist/
+dist-web/
 
 # Local, per device: never committed (data classes, tokens, rule set paths)
 /sources.json

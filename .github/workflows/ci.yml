@@ -18,6 +18,7 @@
 # - rust (Windows): clippy, the Rust tests against a real Neovim and the pinned engine, the release build as a window
 #   program, the install scripts.
 # - e2e (Windows): the browser tests and the test sheets against the built binary.
+# - web (Windows): the web variant: its engine against nvim, the single file built and opened from disk in Chrome.
 #
 # Tools: Rust, Python, Chrome, PowerShell and ShellCheck are the hosted images' own (the floating `stable` toolchain is
 # a known choice); Node is pinned below, pnpm by its version, Neovim by its version. Actions are pinned by commit; the
@@ -431,6 +432,88 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1 (node24)
         with:
           name: playwright-traces
+          path: ui/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The web variant (docs/WEB.md): the page without a hub, as one file.
+  web:
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.results).web != 'reuse' }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 (node24)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: pnpm
+        run: npm install --global "pnpm@${PNPM_VERSION}"
+      - shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'unzip'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'unzip.cmd') -Encoding ascii -Value @(
+            '@echo off',
+            'if "%~1"=="-q" shift',
+            '"%SystemRoot%\System32\tar.exe" -xf "%~1"'
+          )
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
+      - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1
+        with:
+          neovim: true
+          version: ${{ env.NVIM_VERSION }}
+      - shell: pwsh
+        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP 'unzip')
+      - name: Fetch the pinned engine (rules.nvim) and lib.nvim
+        run: |
+          commit="$(sed -n 's/^commit *= *//p' engine.lock)"
+          lib_commit="$(sed -n 's/^lib_commit *= *//p' engine.lock)"
+          rm -rf engine
+          mkdir engine
+          git clone --quiet https://github.com/WKDSteve/rules.nvim engine/rules.nvim
+          git -C engine/rules.nvim checkout --quiet "$commit"
+          git clone --quiet https://github.com/WKDSteve/lib.nvim engine/lib.nvim
+          git -C engine/lib.nvim checkout --quiet "$lib_commit"
+      - name: Install the packages
+        id: install
+        working-directory: ui
+        run: pnpm install --frozen-lockfile
+      # A temp dir of this job, empty at the start, as in the job rust.
+      - name: Temp dir of this job
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "job-temp-$env:GITHUB_JOB-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $dir -ErrorAction Stop | Out-Null
+          "TEMP=$dir", "TMP=$dir", "TMPDIR=$dir", "JOB_TEMP=$dir" | Add-Content -Path $env:GITHUB_ENV
+      # rules.nvim in wasmoon (Lua 5.4) must answer every read method as nvim does on the pinned commits.
+      - name: The engine of the page against nvim, and the packer
+        id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: ui
+        env:
+          RULES_WEB_COMPARE: "1"
+        run: pnpm web:test
+      # The page as one file, opened from disk in Chrome with a folder (ui/e2e-web/): not one request, not one violation
+      # of its own policy.
+      - name: The page (one file) in Chrome from disk, without a request
+        id: e2e
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: ui
+        run: |
+          pnpm web:build
+          pnpm web:e2e
+      # Not strict: Chrome and Playwright keep caches of their own in the temp dir.
+      - name: The tests left nothing in the temp dir
+        if: ${{ !cancelled() && steps.test.outcome == 'success' && steps.e2e.outcome == 'success' }}
+        run: python tools/check-temp-leftovers.py --dir "$JOB_TEMP"
+      - name: Traces of failed browser tests
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1 (node24)
+        with:
+          name: playwright-traces-web
           path: ui/test-results
           if-no-files-found: ignore
           retention-days: 14

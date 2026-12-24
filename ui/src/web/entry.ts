@@ -21,8 +21,8 @@ import { FolderLimitError, type SkippedFile } from 'appkit-web/folder-files';
 import { inputFolderSupport, pickFolderByInput } from 'appkit-web/folder-input';
 import { NoVaultError, type Loaded } from './session';
 
-/** The folder is only read. */
-export const MODE = 'read';
+/** The permission asked for. Writing from the start, so that the first change does not ask a second time. */
+export const MODE = 'readwrite';
 /** The picker remembers the last folder per id and starts there. */
 const PICKER_ID = 'rules-web-vault';
 /** The database of the page. Every page opened from disk shares one origin, so each app has a name of its own. */

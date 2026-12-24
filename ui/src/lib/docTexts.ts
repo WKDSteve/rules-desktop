@@ -5,7 +5,7 @@
 import type { DocEntry } from 'appkit-ui/docs';
 import { entriesOf } from './docTitles';
 
-const files = import.meta.glob(['../../../README.md', '../../../docs/*.md', '!../../../docs/RELEASING.md'], {
+const files = import.meta.glob(['../../../README.md', '../../../docs/*.md', '!../../../docs/RELEASING.md', '!../../../docs/WEB.md'], {
   query: '?raw',
   import: 'default',
   eager: true,

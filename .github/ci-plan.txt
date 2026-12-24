@@ -9,6 +9,8 @@ visibility: public
 
 # The page holds README.md and docs/*.md (ui/src/lib/docTexts.ts), so a change of the docs changes the page.
 ui = @common,ui,README.md,docs
+# The single file of the web variant: the page, the packer and the pinned engine; its tests read the vault of the crate's.
+web = @common,ui,README.md,docs,crates/rules-hub/tests/fixtures,assets/icons
 # The binary embeds ui/dist, so the Rust tests read the page too.
 rust = @common,crates,scripts,assets,ui
 # The browser tests and the test sheets run the built binary.

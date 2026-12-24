@@ -1,10 +1,11 @@
-// The Vite and Vitest setup of the page: Svelte plugin, the build into `dist` that the hub embeds, and the unit tests
-// under `src/` and `e2e/`.
+// The Vite and Vitest setup of the page: Svelte plugin, the build into `dist` that the hub embeds, the build of the web
+// variant (`--mode web`), and the unit tests under `src/` and `e2e/` (those of `web/`: vitest.web.config.ts).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { entriesOf, NOT_IN_HELP } from './src/lib/docTitles';
+import { bundledPackages } from './web/bundled-packages.mjs';
 
 // The names of the project's documents for the Help menu, without their text (loaded when a document is opened).
 const text = (path: string): [string, string] => [path, readFileSync(new URL(path, import.meta.url), 'utf8')];
@@ -17,9 +18,15 @@ const docIndex = entriesOf(
   ]),
 ).map(({ id, title }) => ({ id, title }));
 
+const test = {
+  environment: 'node' as const,
+  // e2e/*.test.ts: the cleanup of the browser tests, checked without a hub (the browser tests are e2e/*.spec.ts).
+  include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'],
+};
+
 // The page is served by the hub on a fixed origin. Nothing is inlined: no
 // data: URL, no inline script (the CSP of the shell allows 'self' only).
-export default defineConfig({
+const hub = defineConfig({
   plugins: [svelte()],
   base: './',
   define: { __DOC_INDEX__: JSON.stringify(docIndex) },
@@ -30,9 +37,28 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     sourcemap: false,
   },
-  test: {
-    environment: 'node',
-    // e2e/*.test.ts: the cleanup of the browser tests, checked without a hub (the browser tests are e2e/*.spec.ts).
-    include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'],
+  test,
+});
+
+// `vite build --mode web`: the page of the web variant, one script and one style in `dist-web/`, which web/pack.mjs puts
+// into the single rules.html. Nothing in it may fetch: no preload, no split chunk, an icon is a data: URL.
+const web = defineConfig({
+  plugins: [svelte(), bundledPackages()],
+  base: './',
+  define: {
+    __DOC_INDEX__: JSON.stringify(docIndex),
+    __WEB_VERSION__: JSON.stringify(process.env['WEB_VERSION'] ?? 'dev'),
+  },
+  build: {
+    outDir: 'dist-web',
+    target: 'es2022',
+    assetsInlineLimit: (file) => file.endsWith('.svg'),
+    modulePreload: false,
+    cssCodeSplit: false,
+    sourcemap: false,
+    chunkSizeWarningLimit: 800,
+    rolldownOptions: { input: 'index.web.html', output: { codeSplitting: false } },
   },
 });
+
+export default ({ mode }: { mode: string }) => (mode === 'web' ? web : hub);

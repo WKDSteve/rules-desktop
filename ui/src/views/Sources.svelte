@@ -124,7 +124,7 @@
 
 <section aria-labelledby="src-h">
   <h2 id="src-h">{t('nav.sources')}</h2>
-  <p class="muted">{t(app.readOnly ? 'web.sources' : 'classes.hint')}</p>
+  <p class="muted">{t(app.readOnly ? 'web.sources' : app.web ? 'web.classes' : 'classes.hint')}</p>
 
   {#if app.classConfirm}
     <dialog role="alertdialog" aria-label={describe(app.classConfirm)} class="confirm" use:modal={() => app.cancelClass()}>

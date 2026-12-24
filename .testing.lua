@@ -46,7 +46,7 @@ return {
         "ui-test",
       },
       full = { "quick", "ui-build", "clippy", "rust-test" },
-      browser = { "ui-install", "ui-build", "build", "stage", "e2e", "sheets" },
+      browser = { "ui-install", "ui-build", "web-test", "web-build", "web-e2e", "build", "stage", "e2e", "sheets" },
     },
     steps = {
       fmt = { run = { "cargo", "fmt", "--all", "--check" } },
@@ -72,6 +72,14 @@ return {
         timeout = "40m",
       },
       ["rust-test"] = { run = { "cargo", "test", "--workspace", "--locked" }, timeout = "40m" },
+      -- the web variant, as the job `web` runs it (docs/WEB.md)
+      ["web-test"] = {
+        run = { pnpm, "--dir", "ui", "web:test" },
+        env = { RULES_WEB_COMPARE = "1" },
+        timeout = "15m",
+      },
+      ["web-build"] = { run = { pnpm, "--dir", "ui", "web:build" }, timeout = "10m" },
+      ["web-e2e"] = { run = { pnpm, "--dir", "ui", "web:e2e" }, timeout = "15m" },
       build = { run = { "cargo", "build", "-p", "rules-hub", "--locked" }, timeout = "30m" },
       stage = { run = { "python", "-c", stage, windows and "rules-hub.exe" or "rules-hub" }, timeout = "2m" },
       e2e = { run = { pnpm, "--dir", "ui", "e2e" }, timeout = "30m" },

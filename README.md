@@ -60,7 +60,7 @@ crates/rules-hub/   the hub: routes, engine method list, adapters, on appkit (se
 ui/                 the browser interface (Svelte 5, Vite, TypeScript)
 ui/e2e/             browser tests (Playwright, axe) against the real binary and the real engine, with a synthetic rule set
 src-tauri/          the native shell (later)
-docs/               usage, security, releasing
+docs/               usage, security, releasing; WEB.md: the page as one file, without a hub
 engine.lock         the rules.nvim and lib.nvim commits this is built and tested against
 ```
 

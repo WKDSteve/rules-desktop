@@ -4,7 +4,7 @@
 import type { DocEntry } from 'appkit-ui/docs';
 
 /** Files of `docs/` that the help of the app leaves out: they are for its maintainer. The glob in `docTexts.ts` names them too. */
-export const NOT_IN_HELP: readonly string[] = ['RELEASING.md'];
+export const NOT_IN_HELP: readonly string[] = ['RELEASING.md', 'WEB.md'];
 
 /** The first level-one heading, else the name of the file: the title of a document in the list. */
 export function titleOf(text: string, fallback: string): string {
