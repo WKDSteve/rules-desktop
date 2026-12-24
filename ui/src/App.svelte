@@ -145,6 +145,9 @@
             ]),
         { kind: 'separator' as const },
         { kind: 'action' as const, label: t('menu.rescan'), onselect: () => void app.reload() },
+        ...(app.web === null
+          ? []
+          : [{ kind: 'action' as const, label: t('menu.folder'), onselect: app.web.chooseFolder }]),
       ],
     },
     {
@@ -223,8 +226,9 @@
       {/each}
     </nav>
   {/if}
+  {#if app.readOnly}<span class="muted">{t('web.read_only')}</span>{/if}
   <span class="connection" class:live={app.connection === 'live'} role="status">{t(`connection.${app.connection}`)}</span>
-  {#if app.phase !== 'starting' && app.phase !== 'needs_pairing'}
+  {#if app.web === null && app.phase !== 'starting' && app.phase !== 'needs_pairing'}
     <!-- In every view: the bar is the same in all of them. The hub ends the session and its streams; the page then
          shows the pairing state. -->
     <SignOutButton label={t('session.sign_out')} onsignout={() => app.signOut()} />

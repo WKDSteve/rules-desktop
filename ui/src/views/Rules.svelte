@@ -74,7 +74,7 @@
 
 <section aria-labelledby="rules-h">
   <h2 id="rules-h">{t('nav.rules')}</h2>
-  <button type="button" class="new" onclick={() => app.openNewRule()}>{t('new.open')}</button>
+  {#if !app.readOnly}<button type="button" class="new" onclick={() => app.openNewRule()}>{t('new.open')}</button>{/if}
 
   <details class="intent">
     <summary>{t('intent.title')}</summary>

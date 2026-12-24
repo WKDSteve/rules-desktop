@@ -110,6 +110,12 @@ export interface Env {
    * of its own. The token, or null when no tab answered.
    */
   askSession?(onLate: (token: string) => void): Promise<string | null>;
+  /**
+   * Only the web variant (src/main.web.ts): a page on a folder the person chose, without a hub on the machine. It has no
+   * session to sign out of, no editor to open a file in and no project; it goes back to the choice of a folder instead.
+   * `readOnly`: nothing is written, so nothing that writes is offered.
+   */
+  web?: { chooseFolder(): void; readOnly: boolean };
 }
 
 export const TOKEN_KEY = 'rules-desktop.session';
@@ -281,6 +287,21 @@ export class App {
   }
 
   // ── start ─────────────────────────────────────────────────────────────
+
+  /** The web variant, or null for a page of the hub. */
+  get web(): { chooseFolder(): void; readOnly: boolean } | null {
+    return this.env.web ?? null;
+  }
+
+  /** The page writes nothing: the views offer no change, and one asked for all the same (a key, an intent) is told so. */
+  get readOnly(): boolean {
+    return this.web?.readOnly ?? false;
+  }
+
+  private refusedReadOnly(): boolean {
+    if (this.readOnly) this.notice = { key: 'write.read_only' };
+    return this.readOnly;
+  }
 
   /** Bring the page up from its address: a pairing code in the fragment is taken out of it at once and traded. */
   startFrom(location: LocationLike, history: HistoryLike): Promise<void> {
@@ -877,6 +898,7 @@ export class App {
    * shows the choice of the person (a select) puts it back to what is in force when it was not.
    */
   async setClass(change: ClassChange): Promise<boolean> {
+    if (this.refusedReadOnly()) return false;
     this.classConfirm = null;
     try {
       await this.env.hub.setClass(change);
@@ -1025,7 +1047,7 @@ export class App {
   newRulePrefill = $state.raw<{ title: string; text: string } | null>(null);
 
   openNewRule(prefill: { title: string; text: string } | null = null): void {
-    if (this.phase !== 'ready') return;
+    if (this.phase !== 'ready' || this.refusedReadOnly()) return;
     this.newRulePrefill = prefill;
     this.newRuleOpen = true;
   }
@@ -1078,6 +1100,7 @@ export class App {
    * when there is nothing to write any more). Several of them go one after the other, in the order asked.
    */
   async write(ops: Op[] | (() => Op[] | null), options: { dryRun?: boolean; undoable?: boolean } = {}): Promise<Outcome | null> {
+    if (this.refusedReadOnly()) return null;
     // The check, the making and the start of the write are one step: no other write can slip in between.
     while (this.writing) await this.written.catch(() => undefined);
     const made = typeof ops === 'function' ? ops() : ops;
@@ -1256,7 +1279,7 @@ export class App {
 
   /** May the page write this rule? A file of its own, in a rule set that has a class. */
   canWrite(rule: Pick<RuleSummary, 'source' | 'etag_scope'>): boolean {
-    return rule.etag_scope === 'rule' && this.classOfRule(rule) !== 'unclassified';
+    return !this.readOnly && rule.etag_scope === 'rule' && this.classOfRule(rule) !== 'unclassified';
   }
 
   toggleMark(id: string): void {

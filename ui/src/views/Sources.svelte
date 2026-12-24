@@ -124,7 +124,7 @@
 
 <section aria-labelledby="src-h">
   <h2 id="src-h">{t('nav.sources')}</h2>
-  <p class="muted">{t('classes.hint')}</p>
+  <p class="muted">{t(app.readOnly ? 'web.sources' : 'classes.hint')}</p>
 
   {#if app.classConfirm}
     <dialog role="alertdialog" aria-label={describe(app.classConfirm)} class="confirm" use:modal={() => app.cancelClass()}>
@@ -148,7 +148,7 @@
   {/if}
 
   <h3>{t('rulesets.title')}</h3>
-  <p class="muted">{t('rulesets.hint')}</p>
+  {#if !app.readOnly}<p class="muted">{t('rulesets.hint')}</p>{/if}
   {#if app.rulesets}
     {#if app.rulesets.items.length === 0}
       <p class="muted">{t('rulesets.empty')}</p>
@@ -167,7 +167,9 @@
               <th scope="row"><code translate="no">{shownText(item.name)}</code></th>
               <td>{filesOf(item.name)}</td>
               <td>
-                {#if item.in_vault}
+                {#if app.readOnly}
+                  <!-- nothing to do with it -->
+                {:else if item.in_vault}
                   <button type="button" disabled={app.writing} onclick={() => app.askArchive(item.folder)}>{t('rulesets.archive')}</button>
                 {:else}
                   <span class="muted">{t('rulesets.outside')}</span>
@@ -179,7 +181,7 @@
       </table>
     {/if}
 
-    <form
+    {#if !app.readOnly}<form
       class="add"
       bind:this={rulesetForm}
       novalidate
@@ -203,7 +205,7 @@
       </label>
       <FieldError id="ruleset-name-error" text={rulesetError ? t('form.required') : null} />
       <div><button type="submit">{sending === 'ruleset' ? t('form.sending') : t('rulesets.create')}</button></div>
-    </form>
+    </form>{/if}
 
     <h4>{t('rulesets.archived')}</h4>
     {#if app.rulesets.archived.length === 0}
@@ -213,14 +215,17 @@
         {#each app.rulesets.archived as folder (folder)}
           <li id={`archived-${folder}`}>
             <code translate="no">{shownText(folder)}</code>
-            <button type="button" disabled={app.writing} onclick={() => void app.restoreRuleset(folder)}>{t('rulesets.restore')}</button>
+            {#if !app.readOnly}
+              <button type="button" disabled={app.writing} onclick={() => void app.restoreRuleset(folder)}>{t('rulesets.restore')}</button>
+            {/if}
           </li>
         {/each}
       </ul>
     {/if}
   {/if}
 
-  {#if doc}
+  <!-- The classes decide what may leave the hub and what may be written: a page that only reads has no use for them. -->
+  {#if doc && !app.readOnly}
     <h3>{t('classes.keys')}</h3>
     <table aria-label={t('classes.keys')}>
       <thead>

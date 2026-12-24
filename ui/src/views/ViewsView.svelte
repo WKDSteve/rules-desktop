@@ -188,7 +188,7 @@
 
   const itemOf = (id: string) => items.find((i) => i.id === id);
   /** Whether the field of the view can be written by a drag at all (the engine names how). */
-  const writable = $derived(!!first?.writable && first.mode !== undefined);
+  const writable = $derived(!app.readOnly && !!first?.writable && first.mode !== undefined);
   /** A rule is dragged only while no write is on its way (a key waits for it instead, see `drop`). */
   const movable = $derived(writable && !app.writing);
 
@@ -235,6 +235,10 @@
     event.stopPropagation();
     if (event.repeat) return;
     // A field the engine does not write: said, not silently ignored.
+    if (app.readOnly) {
+      app.notice = { key: 'write.read_only' };
+      return;
+    }
     if (!writable) return refuse('read_only');
     const dir = key === 'l' ? 1 : -1;
     void drop(id, () => {
@@ -335,9 +339,11 @@
       {#if app.transientView}
         <p class="transient" role="status">
           <span>{t('views.transient.note', { title: app.transientView.title })}</span>
-          <button type="button" disabled={app.writing} onclick={() => void saveTransient()}>{t('views.transient.save')}</button>
+          {#if !app.readOnly}
+            <button type="button" disabled={app.writing} onclick={() => void saveTransient()}>{t('views.transient.save')}</button>
+          {/if}
         </p>
-      {:else if views.length > 0}
+      {:else if views.length > 0 && !app.readOnly}
         <form class="inline" bind:this={renameForm} novalidate aria-busy={sending === 'rename'} onsubmit={(e) => (e.preventDefault(), void rename())}>
           <label data-hint={t('hint.form.views.rename')}>
             <span>{t('views.rename')}</span>
@@ -366,7 +372,7 @@
       {/if}
     </div>
 
-    <details class="new" bind:open={newOpen}>
+    {#if !app.readOnly}<details class="new" bind:open={newOpen}>
       <summary>{t('views.new')}</summary>
       <form bind:this={newForm} novalidate aria-busy={sending === 'make'} onsubmit={(e) => (e.preventDefault(), void make())}>
         <label data-hint={t('hint.form.views.new.title')}>
@@ -403,7 +409,7 @@
         {/if}
         <button type="submit">{sending === 'make' ? t('form.sending') : t('views.new.save')}</button>
       </form>
-    </details>
+    </details>{/if}
 
     {#if problems.length > 0}
       <ul class="problems" aria-label={t('views.problems')}>

@@ -117,7 +117,7 @@
   <p class="muted">{t('waiver.hint')}</p>
 
   {#if app.waiversState === 'no_project'}
-    <p role="status" class="note">{t('waiver.no_project')}</p>
+    <p role="status" class="note">{t(app.web === null ? 'waiver.no_project' : 'web.waivers')}</p>
   {:else if app.waiversState === 'failed'}
     <p role="alert" class="bad">{t('waiver.failed')}</p>
   {:else if doc}

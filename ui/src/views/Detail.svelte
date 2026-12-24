@@ -70,7 +70,9 @@
       <dd>
         <code translate="no">{shownText(line)}</code>
         <button type="button" onclick={() => void copy(line)}>{t('detail.copy')}</button>
-        <button type="button" onclick={() => void app.openInEditor(rule.id)}>{t('detail.open')}</button>
+        {#if app.web === null}
+          <button type="button" onclick={() => void app.openInEditor(rule.id)}>{t('detail.open')}</button>
+        {/if}
         {#if copied !== 'idle'}<span role="status" class="muted">{copied === 'ok' ? t('detail.copied') : t('detail.copy_failed')}</span>{/if}
       </dd>
       {#if rule.section !== ''}
@@ -83,6 +85,8 @@
 
     {#if editing}
       <RuleEditor {app} {rule} onclose={() => (editing = false)} />
+    {:else if app.readOnly}
+      <!-- The bar says that the page only reads. -->
     {:else if rule.etag_scope !== 'rule'}
       <p class="note">{t('edit.file_scope')}</p>
     {:else if app.classOfRule(rule) === 'unclassified'}
@@ -92,7 +96,7 @@
       {#if !rule.editable}<p class="note">{t('detail.not_editable')}</p>{/if}
     {/if}
     <!-- A waiver is written into the project, not into the rule set: it needs no class and no file of its own. -->
-    {#if !editing}<p><button type="button" onclick={() => app.startWaiver(rule.id)}>{t('waiver.start')}</button></p>{/if}
+    {#if !editing && app.web === null}<p><button type="button" onclick={() => app.startWaiver(rule.id)}>{t('waiver.start')}</button></p>{/if}
     {#if holdsHidden(rule.text) || holdsHidden(rule.title)}<p class="note">{t('detail.hidden')}</p>{/if}
 
     <h3>{t('detail.text')}</h3>

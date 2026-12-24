@@ -61,7 +61,9 @@ export function createContextRegistry(app: App): ContextRegistry {
     const id = (target.data as { id: string }).id;
     return [
       { kind: 'action', label: t('ctx.rule.open'), onselect: () => void app.openDetail(id) },
-      { kind: 'action', label: t('ctx.rule.editor'), onselect: () => void app.openInEditor(id) },
+      ...(app.web === null
+        ? [{ kind: 'action' as const, label: t('ctx.rule.editor'), onselect: () => void app.openInEditor(id) }]
+        : []),
       { kind: 'action', label: t('ctx.rule.copy'), onselect: () => void copyId(id) },
     ];
   });
