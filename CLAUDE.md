@@ -50,8 +50,9 @@ processes and releasing: [docs/](docs/).
 - Before writing or changing HTML, CSS or client-side JS, use the `modern-web-guidance` skill (`search` → `retrieve` → verify). Not for Rust, backend, CI or build config.
 - For open-ended modernisation: `npx -y modern-web-guidance@latest legacy-scan ui/src --json`, check each finding against `keepWhen`/`dropWhen`.
 - Rules: the maintainer's ruleset for the web platform (private, so not named or cited here by id).
-- The scanner is an exact devDependency of `ui` (the policy of `ui/pnpm-workspace.yaml` applies):
-  `cd ui && DISABLE_TELEMETRY=1 pnpm exec modern-web-guidance legacy-scan src --json`; CI runs it as an informative
-  step. `.claude/settings.json` turns the tool's telemetry off and allows only `npx -y modern-web-guidance@latest *`.
+- `cd ui && pnpm lint:legacy` is a CI gate: the legacy scan of the pinned scanner (an exact devDependency of `ui`, the
+  policy of `ui/pnpm-workspace.yaml` applies) finds nothing beyond `ui/lint/legacy-scan.baseline.json`. A new finding is
+  fixed, or goes there with its reason; a new version of the scanner renews the file in the same commit.
+  `.claude/settings.json` turns the tool's telemetry off and allows only `npx -y modern-web-guidance@latest *`.
 - CSS is checked against the target of `.mwgrc` by Biome's `useBaseline` (`ui/biome.jsonc`, exact devDependency): `cd ui && pnpm lint:css`, a CI gate. A feature outside Baseline widely available goes behind `@supports` with its fallback before it.
 - Git: in a cloud session (`CLAUDE_CODE_REMOTE` is set) never push to `main`, only to your own `claude/…` branch; a local session lands it by rebase and the device key re-signs it (`GIT-09`). "Push to main" (`GIT-01`) applies locally only.
