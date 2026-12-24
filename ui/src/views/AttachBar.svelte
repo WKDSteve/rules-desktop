@@ -156,7 +156,8 @@
   .menu button[aria-disabled='true'] span {
     opacity: 0.6;
   }
-  small {
+  small,
+  .muted {
     color: var(--muted);
   }
 </style>
