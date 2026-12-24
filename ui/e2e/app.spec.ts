@@ -583,6 +583,55 @@ test('a rule is edited, taken back, retired and reinstated in the browser, and o
   await expect.poll(() => changedFiles(state().vault)).toEqual([]);
 });
 
+test('a file is put beside a rule with the buttons of its detail, and what needs the camera says why', async ({ page }) => {
+  await pair(page);
+  await view(page, 'Rules');
+  const detail = page.getByRole('complementary', { name: 'Rule' });
+  await page.locator('tr#rule-WR-01').getByRole('button').click();
+  const bar = detail.locator('[data-attach]');
+  await expect(bar.getByRole('button', { name: 'Attach file' })).toBeVisible();
+
+  // The choice of Video: a file, and the camera, which this app does not use.
+  await bar.getByText('Video', { exact: true }).click();
+  const video = bar.getByRole('group', { name: 'Video' });
+  await expect(video.getByRole('button', { name: 'Upload a file' })).toBeVisible();
+  // `aria-disabled` and still pressable (it says why): Playwright waits for an enabled element unless forced.
+  await video.getByRole('button', { name: /Record with the camera/ }).click({ force: true });
+  await expect(page.getByRole('status').filter({ hasText: 'This app does not use the camera.' })).toBeVisible();
+  // Opening the other choice closes this one; Escape closes that and gives the focus back to its button.
+  await bar.getByText('Image', { exact: true }).click();
+  await expect(video).toBeHidden();
+  const image = bar.getByRole('group', { name: 'Image' });
+  await expect(image.getByRole('button', { name: /Take a screenshot/ })).toBeVisible();
+  await expectAccessible(page, 'the choice of Image open');
+  if (process.env.RULES_E2E_PICTURES) await page.screenshot({ path: join(process.env.RULES_E2E_PICTURES, 'attach-bar.png') });
+  await page.keyboard.press('Escape');
+  await expect(image).toBeHidden();
+  await expect(detail).toBeVisible();
+
+  // A picture: it lands below assets/images of the rule set under a name the engine makes, and the page says where.
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  await bar.locator('[data-attach-input="image"]').setInputFiles({ name: 'beleg eins.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByRole('status').filter({ hasText: 'Attached: assets/images/WR-01-beleg-eins.png' })).toBeVisible();
+  const placed = join(state().vault, 'rulesets', 'gamma', 'assets', 'images', 'WR-01-beleg-eins.png');
+  expect(readFileSync(placed).equals(png)).toBe(true);
+  // The same name again: nothing is replaced, the engine says the file is there.
+  await bar.locator('[data-attach-input="image"]').setInputFiles({ name: 'beleg eins.png', mimeType: 'image/png', buffer: Buffer.concat([png, png]) });
+  await expect(page.getByRole('status').filter({ hasText: /Not attached: .*is there already/ })).toBeVisible();
+  expect(readFileSync(placed).equals(png)).toBe(true);
+  // What is no picture is not taken as one.
+  await bar.locator('[data-attach-input="image"]').setInputFiles({ name: 'kein-bild.png', mimeType: 'image/png', buffer: Buffer.from('MZ not a picture') });
+  await expect(page.getByRole('status').filter({ hasText: 'Not attached: a file of this kind is not taken' })).toBeVisible();
+  expect(existsSync(join(state().vault, 'rulesets', 'gamma', 'assets', 'images', 'kein-bild.png'))).toBe(false);
+  // The hub answers 415 for it, and Chrome reports that as a finding of the console: expected here, nothing else is.
+  const seen = consoleProblems.get(page) ?? [];
+  const rest = seen.filter((m) => !m.includes('415'));
+  expect(seen.length - rest.length).toBe(1);
+  seen.splice(0, seen.length, ...rest);
+  // The tests after this one read what changed in the rule set.
+  rmSync(join(state().vault, 'rulesets', 'gamma', 'assets'), { recursive: true, force: true });
+});
+
 test('the text of a rule leads to the rules and the tasks it names', async ({ page }) => {
   await pair(page);
   await view(page, 'Rules');

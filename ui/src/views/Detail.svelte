@@ -7,6 +7,7 @@
   import { labelOf, translate, type Key } from '../lib/i18n';
   import { asJson, holdsHidden, shownText, sourceLine, taskHref, textParts, titleText } from '../lib/ruletext';
   import { classLabel } from '../lib/sources';
+  import AttachBar from './AttachBar.svelte';
   import RuleEditor from './RuleEditor.svelte';
 
   let { app }: { app: App } = $props();
@@ -95,6 +96,8 @@
       <button type="button" onclick={() => (editing = true)}>{t('edit.open')}</button>
       {#if !rule.editable}<p class="note">{t('detail.not_editable')}</p>{/if}
     {/if}
+    <!-- A file goes beside a rule through the hub only: the page without a hub (`app.web`) has nowhere to send it. -->
+    {#if !editing && app.web === null && app.canWrite(rule)}<AttachBar {app} id={rule.id} />{/if}
     <!-- A waiver is written into the project, not into the rule set: it needs no class and no file of its own. -->
     {#if !editing && app.web === null}<p><button type="button" onclick={() => app.startWaiver(rule.id)}>{t('waiver.start')}</button></p>{/if}
     {#if holdsHidden(rule.text) || holdsHidden(rule.title)}<p class="note">{t('detail.hidden')}</p>{/if}

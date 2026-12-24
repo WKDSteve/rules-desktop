@@ -1168,6 +1168,31 @@ export class App {
     }
   }
 
+  /** The rule a file is on its way to; one file at a time. */
+  uploading = $state<string | null>(null);
+
+  /** A file from this page goes beside the rule `id` (`assets/` of its rule set). True when it is there. */
+  async attachFile(id: string, file: File, kind?: 'video' | 'image' | 'screenshot'): Promise<boolean> {
+    if (this.refusedReadOnly() || this.uploading !== null) return false;
+    this.uploading = id;
+    try {
+      const first = (await this.env.hub.upload(id, file, kind)).results[0];
+      if (first?.ok !== true) {
+        this.notice = { key: 'attach.failed', params: { message: first?.error?.message ?? first?.error?.code ?? 'failed' } };
+        return false;
+      }
+      this.notice = { key: 'attach.saved', params: { file: first.attached?.file ?? file.name } };
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return false;
+      const key = error instanceof ApiError ? ATTACH_KEYS[error.code] : undefined;
+      this.notice = key ? { key } : { key: 'attach.failed', params: { message: error instanceof Error ? error.message : 'failed' } };
+      return false;
+    } finally {
+      this.uploading = null;
+    }
+  }
+
   /** Say what came of a write in one notice; a conflict is also kept for the conflict center. */
   private reportWrite(outcome: Outcome, undoable: boolean): void {
     const first = outcome.conflicts[0];
@@ -1328,6 +1353,16 @@ export class App {
 }
 
 /** The words for the refusals of the hub that have their own (by the code of the error document). */
+/** The refusals of the upload the page has words of its own for. */
+const ATTACH_KEYS: Record<string, Key> = {
+  write_refused: 'write.refused',
+  too_large: 'attach.too_large',
+  unsupported_type: 'attach.unsupported',
+  upload_busy: 'attach.busy',
+  disk_full: 'attach.disk_full',
+  not_available: 'attach.not_available',
+};
+
 const WRITE_KEYS: Record<string, Key> = {
   write_refused: 'write.refused',
   rate_limited: 'write.rate',

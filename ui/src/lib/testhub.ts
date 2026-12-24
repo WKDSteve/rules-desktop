@@ -60,6 +60,18 @@ export class FakeHub {
   });
   /** `ops` never answers while this is true (as a hub that hangs); the request ends only when the page aborts it. */
   opsHang = false;
+  /** The files the hub was sent: the rule, the folder asked for, the name and the size. */
+  uploads: { id: string; kind: string | null; name: string; size: number }[] = [];
+  /** What the upload answers (default: the engine put the file below `assets/`). */
+  uploadAnswer: () => { status: number; body: unknown } = () => ({
+    status: 200,
+    body: {
+      schema: 1,
+      kind: 'rules.result',
+      ok: true,
+      results: [{ n: 1, ok: true, op: 'attach', outcome: 'attached', attached: { file: 'assets/images/a.png' } }],
+    },
+  });
   /** The requests of `ops` the hub was sent, as parsed. */
   opsRequests: { dry_run: boolean; ops: Record<string, unknown>[] }[] = [];
   /** What `ops` answers for a request: a status and a document (default: every operation changed its rule). */
@@ -189,6 +201,17 @@ export class FakeHub {
           );
         }
         const answer = this.opsAnswer(request);
+        return json(answer.body, answer.status);
+      }
+      case '/api/rules/upload': {
+        const file = init.body as File;
+        this.uploads.push({
+          id: url.searchParams.get('id') ?? '',
+          kind: url.searchParams.get('kind'),
+          name: decodeURIComponent(headers.get('X-Upload-Name') ?? ''),
+          size: file.size,
+        });
+        const answer = this.uploadAnswer();
         return json(answer.body, answer.status);
       }
       case '/api/rules/open':

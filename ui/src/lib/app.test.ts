@@ -1325,3 +1325,58 @@ describe('the start at login', () => {
     expect(s.app.notice?.key).toBe('notice.autostart_failed');
   });
 });
+
+describe('a file beside a rule', () => {
+  const picture = () => new File([new Uint8Array([1, 2, 3])], 'a b.png', { type: 'image/png' });
+
+  it('goes to the hub with the rule, the folder and its name, and the page says where it is', async () => {
+    const { app, fake } = await ready();
+    const run = app.attachFile('DEP-01', picture(), 'image');
+    expect(app.uploading).toBe('DEP-01');
+    expect(await run).toBe(true);
+    expect(fake.uploads).toEqual([{ id: 'DEP-01', kind: 'image', name: 'a b.png', size: 3 }]);
+    expect(app.notice).toEqual({ key: 'attach.saved', params: { file: 'assets/images/a.png' } });
+    expect(app.uploading).toBeNull();
+  });
+
+  it('without a folder the hub is asked for none, and a second file waits for no first: it is not sent', async () => {
+    const { app, fake } = await ready();
+    const first = app.attachFile('DEP-01', picture());
+    expect(await app.attachFile('DEP-01', picture(), 'video')).toBe(false);
+    await first;
+    expect(fake.uploads.map((u) => u.kind)).toEqual([null]);
+  });
+
+  it('what the engine refuses is told in its words, a refusal of the hub in the page\'s', async () => {
+    const { app, fake } = await ready();
+    fake.uploadAnswer = () => ({
+      status: 200,
+      body: { schema: 1, kind: 'rules.result', ok: false, results: [{ n: 1, ok: false, op: 'attach', error: { code: 'conflict', message: 'attach: assets/images/a.png is there already' } }] },
+    });
+    expect(await app.attachFile('DEP-01', picture(), 'image')).toBe(false);
+    expect(app.notice).toEqual({ key: 'attach.failed', params: { message: 'attach: assets/images/a.png is there already' } });
+    for (const [code, key] of [
+      ['too_large', 'attach.too_large'],
+      ['unsupported_type', 'attach.unsupported'],
+      ['upload_busy', 'attach.busy'],
+      ['disk_full', 'attach.disk_full'],
+      ['not_available', 'attach.not_available'],
+      ['write_refused', 'write.refused'],
+    ] as const) {
+      fake.uploadAnswer = () => ({ status: 413, body: { error: { code, message: 'no' } } });
+      expect(await app.attachFile('DEP-01', picture()), code).toBe(false);
+      expect(app.notice, code).toEqual({ key });
+    }
+    fake.uploadAnswer = () => ({ status: 500, body: { error: { code: 'upload_failed', message: 'the file could not be kept' } } });
+    await app.attachFile('DEP-01', picture());
+    expect(app.notice).toEqual({ key: 'attach.failed', params: { message: 'the file could not be kept' } });
+    expect(app.uploading).toBeNull();
+  });
+
+  it('a page that only reads sends nothing', async () => {
+    const { app, fake } = await ready();
+    Object.defineProperty(app, 'readOnly', { get: () => true });
+    expect(await app.attachFile('DEP-01', picture())).toBe(false);
+    expect(fake.uploads).toEqual([]);
+  });
+});

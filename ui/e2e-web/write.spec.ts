@@ -97,6 +97,8 @@ test('a rule set is archived with its folder and brought back, and the classes o
   await page.getByRole('button', { name: 'Open vault' }).click();
   await openRule(page);
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  // A file goes beside a rule through a hub only: this page has none and shows no button for it.
+  await expect(page.locator('[data-attach]')).toHaveCount(0);
   await page.goto(PAGE_URL);
   await page.getByRole('button', { name: 'Forget vault' }).click();
   await open(page);

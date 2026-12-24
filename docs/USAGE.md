@@ -81,6 +81,13 @@ run. *Insert an intent* above the list takes what another app hands over (`wkd-i
 the rule it names, or the form of a new rule filled in; nothing is written before you save.
 In the text of a rule the id of another rule is a link to it, and the id of a task (`area/slug` in backticks) opens it
 in tasks-desktop while that runs on this machine.
+A rule the page may write has three buttons for a file that belongs to it: **Attach file** (any file from this
+computer), **Video** and **Image** (a file, or *Take a screenshot*, which asks the browser what to show). The file goes
+below `assets/` of the rule set (`videos/`, `images/`, `screenshots/`, anything else beside them), under a name that
+starts with the id of the rule; a file that is there is never replaced, and the page says where the new one is. The
+text of the rule is not changed. A file is at most 256 MiB, a picture or a video must be what its ending says, and the
+app does not use the camera: its entries are in the choices and say so. The page without a hub (rules-web) has no such
+buttons.
 The page follows the rule files: when one changes on disk, the list changes by itself, and a window that gets the
 focus back asks for a scan.
 

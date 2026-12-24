@@ -137,6 +137,20 @@ export class Hub extends HubClient<Snapshot> {
   }
 
   /**
+   * A file from this page goes beside a rule: the body is the file, the hub streams it to its disk and asks the engine
+   * to put it below `assets/` of the rule set. `kind` names the folder; without it the engine sorts by the ending.
+   */
+  async upload(id: string, file: File, kind?: 'video' | 'image' | 'screenshot'): Promise<Result> {
+    const response = await this.request(`${API}/upload?id=${encodeURIComponent(id)}${kind ? `&kind=${kind}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Name': encodeURIComponent(file.name) },
+      body: file,
+    });
+    if (!response.ok) throw await failure(response);
+    return (await response.json()) as Result;
+  }
+
+  /**
    * Set the class of a key of `sources.json`, take the key away (`class` null), or do the same for the default. The
    * hub refuses a change that releases more than before (`confirm_needed`, 409) until `confirm_loosen` is true.
    */
