@@ -47,6 +47,11 @@ const OWN_USAGE: [(&str, &str); 4] = [
     ),
 ];
 
+/// What `open` takes here beyond the common command: a place another app of the family asks for. `help open` names
+/// the word, which is how that app learns that the installed program knows it.
+const OPEN_RULE: &str =
+    "  rules-desktop open --rule <id>              the page in the browser at that rule\n";
+
 /// The own commands of the app, for the tab completion (`usage` explains `areas`).
 fn own_words() -> Vec<&'static str> {
     OWN_USAGE
@@ -59,6 +64,7 @@ fn own_words() -> Vec<&'static str> {
 fn usage() -> String {
     let mut out = String::from("usage:\n");
     out.push_str(&cli::usage_lines(COMMAND));
+    out.push_str(OPEN_RULE);
     for (_, lines) in OWN_USAGE {
         out.push_str(lines);
     }
@@ -73,11 +79,41 @@ Exit codes: 0 done, 1 failed (status: the hub does not run), 2 wrong arguments."
 
 /// What one command does, for `help <command>`: the common text or the own one.
 fn help_of(command: &str) -> Option<String> {
-    cli::help(command, COMMAND).or_else(|| {
-        OWN_USAGE
-            .iter()
-            .find(|(name, _)| *name == command)
-            .map(|(_, lines)| lines.trim_end().to_owned())
+    cli::help(command, COMMAND)
+        .map(|text| {
+            if command == "open" {
+                format!("{}\n{}", text.trim_end(), OPEN_RULE.trim_end())
+            } else {
+                text
+            }
+        })
+        .or_else(|| {
+            OWN_USAGE
+                .iter()
+                .find(|(name, _)| *name == command)
+                .map(|(_, lines)| lines.trim_end().to_owned())
+        })
+}
+
+/// `open --rule <id>`: the hub in the background, then its page in the browser at that rule. The page shows the
+/// rule; nothing is written.
+fn open_place(
+    place: rules_hub::place::Place,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>> {
+    Box::pin(async move {
+        let started = background::start().await?;
+        print!("{started}");
+        let print_only = print_only();
+        let page = async {
+            let url = app::open_at(&place).await?;
+            if print_only {
+                println!("{url}");
+                Ok(())
+            } else {
+                app::launch(&url)
+            }
+        };
+        open_or_stop(&started, page, background::stop).await
     })
 }
 
@@ -189,6 +225,15 @@ async fn start_and_open() -> Result<(), String> {
 /// the main thread of Windows has 1 MB of stack, and the future of all the commands together is too big for it in a
 /// debug build; each command is boxed on its own.
 async fn run(args: Vec<String>) -> Result<i32, Failed> {
+    // A place of the page, before the common commands: `open` takes no word there.
+    if args.len() >= 2 && args[0] == "open" && args[1] == "--rule" {
+        let [id] = &args[2..] else {
+            return Err(Failed::usage(usage()));
+        };
+        let place = rules_hub::place::Place::rule(id).map_err(Failed::usage)?;
+        open_place(place).await?;
+        return Ok(0);
+    }
     let verb = match cli::parse(&args) {
         Parsed::Common(verb) => verb,
         Parsed::Usage(text) => return Err(Failed::usage(text)),

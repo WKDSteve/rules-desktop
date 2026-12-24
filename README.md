@@ -71,6 +71,7 @@ apps:
 ```
 rules-desktop                 start the hub when it does not run, and open the page
 rules-desktop open            the same: open the page, starting the hub first when needed
+rules-desktop open --rule <id>  the page at that rule (another app of the family asks for it)
 rules-desktop start [--open]  run the hub in the background (log in the config folder)
 rules-desktop stop | quit     end it
 rules-desktop restart         stop, then start

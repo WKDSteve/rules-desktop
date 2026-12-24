@@ -1273,6 +1273,45 @@ fn the_program_is_the_watcher_of_its_childrens_groups() {
     assert!(out.stdout.is_empty() && out.stderr.is_empty(), "{out:?}");
 }
 
+/// `open --rule <id>` (another app of the family asks for a rule): the hub runs, and the link is the pairing link
+/// with the place after the code. What is no plain id is a wrong use: nothing is started for it and no link is
+/// printed.
+#[test]
+fn open_at_a_rule_prints_the_pairing_link_with_the_place() {
+    let config = config_dir("open-rule", None);
+    let _guard = Background(&config);
+    let port = free_port().to_string();
+    let open = |args: &[&str]| {
+        without_system_entries(command(&config, args))
+            .env("RULES_DESKTOP_NO_LAUNCH", "1")
+            .env("RULES_DESKTOP_PORT", &port)
+            .env("RULES_DESKTOP_ALONE_SECS", "120")
+            .env("RULES_DESKTOP_START_SECS", START_SECS)
+            .output()
+            .unwrap()
+    };
+    let out = open(&["open", "--rule", "DEP-01"]);
+    let said = text(&out.stdout);
+    assert!(out.status.success(), "{said}\n{}", text(&out.stderr));
+    let link = said
+        .lines()
+        .find(|line| line.contains("#pair="))
+        .unwrap_or_else(|| panic!("no link: {said}"));
+    assert!(link.ends_with("&view=rules&rule=DEP-01"), "{link}");
+    assert!(rules_hub::app::is_own_link(link), "{link}");
+    for args in [
+        &["open", "--rule", "../x"][..],
+        &["open", "--rule", "a b"],
+        &["open", "--rule", "--port"],
+        &["open", "--rule"],
+        &["open", "--rule", "DEP-01", "DEP-02"],
+    ] {
+        let out = open(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {out:?}");
+        assert!(!text(&out.stdout).contains("#pair="), "{args:?}: {out:?}");
+    }
+}
+
 /// `help <command>` and `<command> --help`: a common command and an own one.
 #[test]
 fn help_of_one_command_is_its_own_text() {
@@ -1285,8 +1324,16 @@ fn help_of_one_command_is_its_own_text() {
     assert!(said(&["help", "status"]).starts_with("rules-desktop status [--json]"));
     assert!(said(&["link", "--help"]).starts_with("rules-desktop link"));
     assert!(said(&["help", "install"]).contains("make the"));
+    // The place another app of the family asks for: testing-desktop reads this help to know whether the installed
+    // program knows the word, before it starts it with one.
+    let open = said(&["help", "open"]);
+    assert!(
+        open.starts_with("rules-desktop open") && open.split_whitespace().any(|w| w == "--rule"),
+        "{open}"
+    );
     let all = said(&["--help"]);
     for word in [
+        "rules-desktop open --rule <id>",
         "rules-desktop restart",
         "rules-desktop serve",
         "rules-desktop uninstall",

@@ -22,6 +22,7 @@ pub mod engine;
 mod live;
 pub mod locate;
 pub mod loginentry;
+pub mod place;
 pub mod policy;
 mod routes;
 mod runtime;

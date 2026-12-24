@@ -405,8 +405,19 @@ pub async fn open() -> Result<String, String> {
     Ok(format!("http://127.0.0.1:{}/#pair={code}", record.port))
 }
 
-/// Is this the link `open` prints: the loopback address, a port, `/#pair=` and hex, and nothing
-/// else a program could take as an option or a path?
+/// The link of `open --rule <id>`: the pairing link of the running hub with the place the page opens at
+/// (`crate::place`).
+///
+/// # Errors
+///
+/// A text for the person at the terminal.
+pub async fn open_at(place: &crate::place::Place) -> Result<String, String> {
+    Ok(format!("{}{}", open().await?, place.fragment()))
+}
+
+/// Is this the link `open` prints: the loopback address, a port, `/#pair=` and hex, after it at
+/// most the place of the page (`crate::place`), and nothing else a program could take as an option
+/// or a path?
 #[must_use]
 pub fn is_own_link(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://127.0.0.1:") else {
@@ -414,6 +425,11 @@ pub fn is_own_link(url: &str) -> bool {
     };
     let Some((port, code)) = rest.split_once("/#pair=") else {
         return false;
+    };
+    let code = match code.split_once('&') {
+        Some((code, place)) if crate::place::Place::read(place).is_some() => code,
+        Some(_) => return false,
+        None => code,
     };
     !port.is_empty()
         && port.len() <= 5
@@ -451,6 +467,19 @@ mod tests {
         assert!(is_own_link(
             "http://127.0.0.1:17616/#pair=00ff00ff00ff00ff00ff00ff00ff00ff"
         ));
+        // with the rule another app asked for
+        assert!(is_own_link(
+            "http://127.0.0.1:17616/#pair=00ff&view=rules&rule=LUA-01"
+        ));
+        for bad in [
+            "http://127.0.0.1:17616/#pair=ab&view=rules&rule=LUA-01&x=1",
+            "http://127.0.0.1:17616/#pair=ab&view=rules&rule=../x",
+            "http://127.0.0.1:17616/#pair=ab&rule=LUA-01",
+            "http://127.0.0.1:17616/#pair=&view=rules&rule=LUA-01",
+            "http://127.0.0.1:17616/#pair=zz&view=rules&rule=LUA-01",
+        ] {
+            assert!(!is_own_link(bad), "{bad:?}");
+        }
         for bad in [
             "",
             "https://127.0.0.1:17616/#pair=ab",

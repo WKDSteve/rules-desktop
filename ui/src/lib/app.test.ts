@@ -57,6 +57,17 @@ describe('the place in the address', () => {
     expect(routeNav({ view: 'rules', rule: 'x'.repeat(101) })).toEqual({ view: 'rules', id: null });
   });
 
+  it('the link of `open --rule <id>` keeps the rule when the pairing code leaves the address', async () => {
+    // What the hub prints for another app of the family (`place.rs`): the code, then the place as the page writes it.
+    const { takePairingCode } = await import('appkit-ui/pair');
+    let address = '';
+    const history = { replaceState: (_s: unknown, _t: string, url: string) => void (address = url) } as never;
+    const code = takePairingCode({ pathname: '/', search: '', hash: '#pair=00ff00ff00ff00ff00ff00ff00ff00ff&view=rules&rule=LUA-01' }, history, undefined, { keepRoute: true });
+    expect(code).toBe('00ff00ff00ff00ff00ff00ff00ff00ff');
+    expect(address).toBe('/#view=rules&rule=LUA-01');
+    expect(routeNav({ view: 'rules', rule: 'LUA-01' })).toEqual({ view: 'rules', id: 'LUA-01' });
+  });
+
   it('the page opens on the place the address named, its rule read at once', async () => {
     const s = setup();
     s.app.openPlace({ view: 'rules', id: 'DEP-01' });
