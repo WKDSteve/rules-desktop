@@ -1,3 +1,6 @@
+// The window that `loadDocs` loads, named here so that it is compiled while the file is collected: on a busy machine that
+// alone takes longer than a test may.
+import 'appkit-ui/DocsDialog.svelte';
 import { describe, expect, it } from 'vitest';
 import { DOC_LIST, loadDocs } from './docs';
 import { DOCS } from './docTexts';
