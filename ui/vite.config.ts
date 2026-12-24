@@ -20,7 +20,9 @@ const docIndex = entriesOf(
 ).map(({ id, title }) => ({ id, title }));
 
 // What this build is made of, for the window "Versions": the commit and the release come from the workflow that builds.
-const build = buildInfo(process.env, {
+// The day of a build that names its commit is now; a build on a developer's machine has none.
+const built = process.env['APP_COMMIT'] || process.env['WEB_VERSION'] ? { APP_DATE: new Date().toISOString() } : {};
+const build = buildInfo({ ...built, ...process.env }, {
   engineLock: text('../engine.lock')[1],
   packageJson: text('./package.json')[1],
   pnpmLock: text('./pnpm-lock.yaml')[1],

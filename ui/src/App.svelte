@@ -267,7 +267,7 @@
   <versionsParts.Dialog
     open={versionsOpen}
     versions={versionsData}
-    labels={versionsParts.labels((key) => lookup(kitTexts[app.lang], key))}
+    labels={versionsParts.labels((key) => lookup(coreTexts[app.lang], key))}
     close={kit('kit.dismiss')}
     onclose={() => (versionsOpen = false)}
   />
