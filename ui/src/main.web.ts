@@ -25,6 +25,7 @@ import type { SourcePolicy } from './web/classes';
 import { createWebHub } from './web/hub';
 import { PolicyStore } from './web/policy-store';
 import { FolderSession, guardUnload } from './web/session';
+import { entryText } from './web/texts';
 import { workerTrust } from './web/trust';
 import WebEntry from './web/WebEntry.svelte';
 
@@ -141,7 +142,7 @@ async function begin(folder: FolderSession, id: string | null, copy: boolean): P
     fetchFn: web.fetch,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     // Another folder is another start: nothing of this one is taken along, neither the view nor an open rule.
-    web: { chooseFolder: () => window.location.assign(window.location.pathname), readOnly: copy },
+    web: { chooseFolder: () => window.location.assign(window.location.pathname), readOnly: copy, text: entryText },
   };
   const state = new AppState(env);
   const place = placeOf({ location: window.location, toRoute: navRoute, fromRoute: routeNav });

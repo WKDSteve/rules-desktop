@@ -115,7 +115,14 @@ export interface Env {
    * session to sign out of, no editor to open a file in and no project; it goes back to the choice of a folder instead.
    * `readOnly`: nothing is written, so nothing that writes is offered.
    */
-  web?: { chooseFolder(): void; readOnly: boolean };
+  web?: WebPage;
+}
+
+/** `text`: what only this variant says (src/web/texts.ts), so that the page of the hub does not carry it. */
+export interface WebPage {
+  chooseFolder(): void;
+  readOnly: boolean;
+  text(lang: Lang, key: 'page.folder' | 'page.read_only' | 'page.sources' | 'page.classes' | 'page.waivers'): string;
 }
 
 export const TOKEN_KEY = 'rules-desktop.session';
@@ -289,7 +296,7 @@ export class App {
   // ── start ─────────────────────────────────────────────────────────────
 
   /** The web variant, or null for a page of the hub. */
-  get web(): { chooseFolder(): void; readOnly: boolean } | null {
+  get web(): WebPage | null {
     return this.env.web ?? null;
   }
 

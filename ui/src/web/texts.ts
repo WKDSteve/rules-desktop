@@ -1,5 +1,6 @@
-// The texts of the way in, English and German. Apart from the dictionary of the app (lib/i18n.ts): the page of the hub
-// never shows them and does not carry them.
+// The texts only the web variant shows, English and German: the way in, and what the app says on a page without a hub
+// (`page.*`). Apart from the dictionary of the app (lib/i18n.ts): the page of the hub never shows them and does not
+// carry them.
 
 import { fill } from 'appkit-ui/i18n';
 import type { Lang } from '../lib/i18n';
@@ -33,6 +34,11 @@ const en = {
   'notice.no_vault': 'This is no rules vault: it has no folder "rulesets".',
   'notice.no_vault_below': 'This is no rules vault. The folder {detail} inside it looks like one: choose that.',
   'notice.recent_failed': 'The folders used before could not be read. Choose the folder again.',
+  'page.folder': 'Choose another folder',
+  'page.read_only': 'read only',
+  'page.sources': 'The rule sets of the chosen folder. This page only reads them.',
+  'page.classes': 'What a rule set may be, on this device. One without a class is shown and not written. The classes are kept in this browser, not in the folder.',
+  'page.waivers': 'The waivers belong to a project, a folder beside the vault. This page reads the vault only.',
 };
 
 export type EntryKey = keyof typeof en;
@@ -66,6 +72,11 @@ const de: Record<EntryKey, string> = {
   'notice.no_vault': 'Das ist kein Regel-Vault: der Ordner „rulesets“ fehlt.',
   'notice.no_vault_below': 'Das ist kein Regel-Vault. Der Ordner {detail} darin sieht wie einer aus: wähle den.',
   'notice.recent_failed': 'Die zuletzt benutzten Ordner ließen sich nicht lesen. Wähle den Ordner erneut.',
+  'page.folder': 'Anderen Ordner wählen',
+  'page.read_only': 'nur lesen',
+  'page.sources': 'Die Regelwerke des gewählten Ordners. Diese Seite liest sie nur.',
+  'page.classes': 'Was ein Regelwerk sein darf, auf diesem Gerät. Eins ohne Klasse wird gezeigt und nicht geschrieben. Die Klassen liegen in diesem Browser, nicht im Ordner.',
+  'page.waivers': 'Die Waiver gehören zu einem Projekt, einem Ordner neben dem Vault. Diese Seite liest nur den Vault.',
 };
 
 export function entryText(lang: Lang, key: EntryKey, params: Record<string, string | number> = {}): string {

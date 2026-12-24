@@ -147,7 +147,7 @@
         { kind: 'action' as const, label: t('menu.rescan'), onselect: () => void app.reload() },
         ...(app.web === null
           ? []
-          : [{ kind: 'action' as const, label: t('menu.folder'), onselect: app.web.chooseFolder }]),
+          : [{ kind: 'action' as const, label: app.web.text(app.lang, 'page.folder'), onselect: app.web.chooseFolder }]),
       ],
     },
     {
@@ -226,7 +226,7 @@
       {/each}
     </nav>
   {/if}
-  {#if app.readOnly}<span class="muted">{t('web.read_only')}</span>{/if}
+  {#if app.web?.readOnly}<span class="muted">{app.web.text(app.lang, 'page.read_only')}</span>{/if}
   <span class="connection" class:live={app.connection === 'live'} role="status">{t(`connection.${app.connection}`)}</span>
   {#if app.web === null && app.phase !== 'starting' && app.phase !== 'needs_pairing'}
     <!-- In every view: the bar is the same in all of them. The hub ends the session and its streams; the page then
