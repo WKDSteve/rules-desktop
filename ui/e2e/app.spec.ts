@@ -1305,3 +1305,48 @@ test('help: the documentation opens from the menu and is searched, the name lead
   await expect(dialog).toHaveCount(0);
   expect(consoleProblems.get(page)).toEqual([]);
 });
+
+test('help: Versions names the build, the kit and the engine beside its pin, and copies it as text', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await pair(page);
+  // The window and the panel are no part of the start: they come with the first opening.
+  const chunks: string[] = [];
+  page.on('request', (r) => {
+    if (/\/assets\/.*\.js$/.test(r.url())) chunks.push(r.url());
+  });
+  await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+  const versions = page.getByRole('dialog', { name: 'Versions' });
+  await expect(versions).toBeVisible();
+  expect(chunks.some((url) => url.includes('VersionsDialog'))).toBe(true);
+
+  // The app with the version the hub reports; a build of the tests belongs to no release.
+  const app = versions.locator('[data-group="app"]');
+  await expect(app.getByRole('heading')).toHaveText('rules-desktop');
+  await expect(app.locator('[data-row="version"] dd')).toHaveText(/^\d+\.\d+\.\d+/);
+  await expect(app.locator('[data-row="release"] dd')).toHaveText('local build, from no release');
+  // The kit by its tag and commit, the engine by the commit of engine.lock: both links to their repository.
+  await expect(versions.locator('[data-group="parts"] [data-row="part-0"] a')).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\/WKDSteve\/appkit\/commit\/[0-9a-f]{40}$/,
+  );
+  const engine = versions.locator('[data-group="engine-0"]');
+  await expect(engine.getByRole('heading')).toHaveText('rules.nvim');
+  await expect(engine.locator('[data-row="pinned"] a')).toHaveAttribute('href', /^https:\/\/github\.com\/WKDSteve\/rules\.nvim\/commit\/[0-9a-f]{40}$/);
+  // The engine of the tests answers: the row says what it is, not that none answers.
+  await expect(engine.locator('[data-row="running"] dd')).not.toHaveText('no engine answers');
+  await expect(versions.locator('[data-group="env"] [data-row="variant"] dd')).toHaveText('Desktop app');
+  await expectAccessible(page, 'the versions window');
+
+  // The text for a report: the same groups, and no path of this machine.
+  await versions.getByRole('button', { name: 'Copy as text' }).click();
+  await expect(versions.getByRole('status')).toHaveText(/Copied/);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('rules-desktop\n  Version: ');
+  expect(copied).toContain('rules.nvim\n  Running: ');
+  expect(copied).not.toMatch(/[A-Za-z]:[\\/]|\/(Users|home)\//);
+
+  await versions.getByRole('button', { name: 'Close' }).click();
+  await expect(versions).toHaveCount(0);
+  expect(consoleProblems.get(page)).toEqual([]);
+});

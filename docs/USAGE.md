@@ -99,7 +99,9 @@ The menu bar has three menus. *View* holds the views and nothing else: Overview,
 submenu *Check* Coverage, Waivers and Sources; its title names the view shown (German for instance *Ansicht, aktuell:
 Regeln*). *Options* holds the language (English, German), the appearance (as the system, light, dark), the behaviour
 (single keys, the hub at login) and *Read again*; the language, the colours and the single keys are remembered in the
-browser. *Help* has the keys and the documentation. In a submenu `Right` or `Enter` goes in and `Left` or `Esc` back; in a
+browser. *Help* has the keys and the documentation, and *Versions*: what this
+build is made of (its version, commit and release, the kit, and the engine that answers beside the commit the build was
+tested with; a difference is said in words), with *Copy as text* for a report. In a submenu `Right` or `Enter` goes in and `Left` or `Esc` back; in a
 narrow window it folds open inside its menu.
 
 ## When something is wrong
