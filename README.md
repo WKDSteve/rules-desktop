@@ -5,13 +5,13 @@
 [![wkd](https://img.shields.io/badge/wkd-family-c6ff3d)](https://wkdsteve.github.io/wkd/apps/rules-desktop/)
 
 A local web UI and desktop app for the rule set of [rules.nvim](https://github.com/WKDSteve/rules.nvim):
-browse the rules, search them, and later create, change, retire and move them, in the browser first and as a small
+browse the rules, search them, create, change, retire and move them, in the browser first and as a small
 native app after that. The sibling of [tasks-desktop](https://github.com/WKDSteve/tasks-desktop), built on the same
 parts and meant to look and behave like it.
 
-**Status: alpha, early development. No release yet.** The newest state of `main` is on the pre-release [`latest`](https://github.com/WKDSteve/rules-desktop/releases/tag/latest) (a Windows program, rebuilt after every green CI run, unsigned; a plain download, no GitHub login needed). The interface reads and writes: you can make, change, retire, reinstate and move rules, several at once, with Undo and a conflict center. It reads: the hub serves families, rules,
+**Status: alpha, early development. No release yet.** The newest state of `main` is on the pre-release [`latest`](https://github.com/WKDSteve/rules-desktop/releases/tag/latest) (builds for Windows, Linux and macOS, rebuilt after every green CI run, unsigned; a plain download, no GitHub login needed). The interface reads and writes: you can make, change, retire, reinstate and move rules, several at once, with Undo and a conflict center. It reads: the hub serves families, rules,
 search, findings and the rule detail, follows the rule files live and passes its security matrix, axe and a corpus of
-hostile rules in the browser. The native shell and the waivers follow the phases below. It is not a release: use it to look, not to rely on. How to
+hostile rules in the browser. The native shell follows the phases below. It is not a release: use it to look, not to rely on. How to
 use it: [docs/USAGE.md](docs/USAGE.md), a walk through one sitting in [docs/WORKFLOW.md](docs/WORKFLOW.md); what it does about security: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## What it is for
@@ -74,16 +74,17 @@ rules-desktop open            the same: open the page, starting the hub first wh
 rules-desktop open --rule <id>  the page at that rule (another app of the family asks for it)
 rules-desktop start [--open]  run the hub in the background (log in the config folder)
 rules-desktop stop | quit     end it
-rules-desktop restart         stop, then start
+rules-desktop restart [--open]  stop, then start
 rules-desktop status [--json] does it run (process, port, version)? exit code 0 yes, 1 no
 rules-desktop link            print a one-time pairing link (for a phone, a tunnel or a script)
-rules-desktop logs [-f]       the end of the log of the hub in the background
+rules-desktop logs [-f] [-n N]  the end of the log of the hub in the background
 rules-desktop paths           where the program, the settings and the log are
+rules-desktop version         the version
 rules-desktop help [<cmd>]    all commands, or one
 rules-desktop completions <shell>  tab completion script for powershell or bash
 rules-desktop serve [--port N]                 run the hub until Ctrl-C
 rules-desktop autostart on|off|status
-rules-desktop install [--autostart] [--shortcut]
+rules-desktop install [--autostart] [--shortcut] [--no-path]
 rules-desktop uninstall [--purge-settings]
 ```
 
@@ -102,7 +103,7 @@ does not wait for a window program), so a script needs `(& rules-hub --version |
 
 A hub in the background has no window to close, so it ends itself: a while after the last page closed (ten minutes;
 `RULES_DESKTOP_ALONE_SECS` sets it), unless it has an order to stay: it starts with your login, a device is paired
-with it, or `"keep_running": true` stands in `config.json`. A start that opens the page (a double click, `start
+with it, `"keep_running": true` stands in `config.json`, or what started it says so (hub-desktop, for the hubs it starts itself). A start that opens the page (a double click, `start
 --open`) stops the hub it started again when the page cannot be opened. A hub in a terminal (`serve`) is ended there,
 with Ctrl-C or `rules-hub stop`.
 
@@ -159,8 +160,8 @@ program that sandboxes AppData). Download, check, install; nothing runs a script
    then `& .\rules-hub.exe install`); `install --shortcut` adds a link on the desktop.
 
 `rules-hub install` copies the program to its place in one step and brings a running hub back. It ends with the whole
-call that starts it (`start it: "...\bin\rules-hub.exe" start --open`) and says whether that folder is on `PATH`
-(install does not add it there; the Start menu entry starts it too). The installation that is there is found and
+call that starts it: the command `rules-desktop`, or the program with its whole path (install does not put the
+program's own folder on `PATH`; the Start menu entry starts it too). The installation that is there is found and
 replaced, never a second one beside it: to update, download the newer program and install it the same way. Nothing
 registers the hub with your login by itself: the menu Options of the page has a switch, as have
 `rules-hub autostart on|off` and the tile of hub-desktop. All three show the same state: while hub-desktop starts with
