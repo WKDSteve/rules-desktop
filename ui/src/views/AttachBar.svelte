@@ -160,4 +160,16 @@
   .muted {
     color: var(--muted);
   }
+
+  /* A finger needs more than a pointer: the buttons, the two choices and their entries. */
+  @media (pointer: coarse) {
+    button,
+    summary {
+      min-height: 2.75rem;
+    }
+    /* a summary stays a list item (its marker); the padding keeps its word in the middle of the taller box */
+    summary {
+      padding-block: 0.7rem;
+    }
+  }
 </style>
