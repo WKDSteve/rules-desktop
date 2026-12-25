@@ -1,18 +1,21 @@
 //! The program carries the icon of the app (rule APP-11): the resource the icon generator writes
 //! is linked in and holds what the `.ico` holds, so a `.res` that was left behind goes red here.
-#![cfg(all(windows, target_env = "msvc"))]
 
+#[cfg(all(windows, target_env = "msvc"))]
 const ICO: &[u8] = include_bytes!("../../../assets/icons/rules-desktop/rules-desktop.ico");
 
+#[cfg(all(windows, target_env = "msvc"))]
 fn u32_at(bytes: &[u8], at: usize) -> usize {
     let word: [u8; 4] = bytes[at..at + 4].try_into().unwrap();
     usize::try_from(u32::from_le_bytes(word)).unwrap()
 }
 
+#[cfg(all(windows, target_env = "msvc"))]
 fn holds(whole: &[u8], part: &[u8]) -> bool {
     whole.windows(part.len()).any(|w| w == part)
 }
 
+#[cfg(all(windows, target_env = "msvc"))]
 #[test]
 fn the_program_carries_the_images_and_the_group_of_the_icon() {
     let exe = std::fs::read(env!("CARGO_BIN_EXE_rules-hub")).unwrap();
@@ -35,3 +38,9 @@ fn the_program_carries_the_images_and_the_group_of_the_icon() {
         "the group of the icon is not in the program"
     );
 }
+
+/// Shown as ignored where the program has no resources, instead of an empty program that looks like a pass.
+#[cfg(not(all(windows, target_env = "msvc")))]
+#[test]
+#[ignore = "n/a: only a Windows program built with MSVC carries the icon"]
+fn the_program_carries_the_images_and_the_group_of_the_icon() {}
