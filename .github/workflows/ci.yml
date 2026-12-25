@@ -77,7 +77,7 @@ jobs:
         with:
           persist-credentials: false
       - id: plan
-        uses: WKDSteve/appkit/ci-kit/plan@3e38f69ce0ade725be9b2436e14a7ecfb5cd0b37 # v0.120.0
+        uses: WKDSteve/appkit/ci-kit/plan@f76a544239e09b1a18746ea690358bb0379207aa # v0.121.0
         with:
           full: ${{ inputs.full }}
           token: ${{ github.token }}
@@ -97,7 +97,7 @@ jobs:
           persist-credentials: false
       # The shape of this workflow (appkit ci-kit/check, from the pinned kit): every action on a commit, the kit on one,
       # plan first and read by every job, every job of .github/ci-plan.txt present, no always().
-      - uses: WKDSteve/appkit/ci-kit/check@3e38f69ce0ade725be9b2436e14a7ecfb5cd0b37 # v0.120.0
+      - uses: WKDSteve/appkit/ci-kit/check@f76a544239e09b1a18746ea690358bb0379207aa # v0.121.0
       - if: ${{ !cancelled() }}
         uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
@@ -160,7 +160,7 @@ jobs:
       # ci/<name> reads the dates of main but cannot write them, and nothing in this job builds a crate.
       - id: lock-age
         if: ${{ !cancelled() }}
-        uses: WKDSteve/appkit/ci-kit/lock-age@3e38f69ce0ade725be9b2436e14a7ecfb5cd0b37 # v0.120.0
+        uses: WKDSteve/appkit/ci-kit/lock-age@f76a544239e09b1a18746ea690358bb0379207aa # v0.121.0
         with:
           min-days: "7"
       # appkit is the one git source: the commit Cargo.lock pins must be the one its tag names now.
@@ -169,7 +169,7 @@ jobs:
       # The resolution of appkit-ui / appkit-web in ui/pnpm-lock.yaml keeps its `path:` (a pnpm add can drop it); the
       # check lives once in the kit, run from the commit this app pins.
       - if: ${{ !cancelled() }}
-        uses: WKDSteve/appkit/ci-kit/pnpm-resolution@3e38f69ce0ade725be9b2436e14a7ecfb5cd0b37 # v0.120.0
+        uses: WKDSteve/appkit/ci-kit/pnpm-resolution@f76a544239e09b1a18746ea690358bb0379207aa # v0.121.0
 
   ui:
     needs: plan
