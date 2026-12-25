@@ -17,6 +17,8 @@
 # - ui (Linux): the page's own checks, unit tests, build and budget.
 # - rust (Windows): clippy, the Rust tests against a real Neovim and the pinned engine, the release build as a window
 #   program, the install scripts.
+# - rust-linux (Linux): clippy and the Rust tests again, against the same Neovim and engine: Linux is a target of the
+#   builds, and the rolling build only compiles for it.
 # - e2e (Windows): the browser tests and the test sheets against the built binary.
 # - web (Windows): the web variant: its engine against nvim, the single file built and opened from disk in Chrome.
 #
@@ -327,6 +329,63 @@ jobs:
       - name: PSScriptAnalyzer on the scripts
         if: ${{ !cancelled() }}
         run: pwsh -NoProfile -File scripts/lint-ps1.ps1 -Install
+
+  # The same Rust checks under Linux, which the rolling build and the release build for (their legs only compile): the
+  # branches for Unix, the paths and the rights. The window program, the install scripts and PSScriptAnalyzer stay with
+  # rust.
+  rust-linux:
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.results).rust-linux != 'reuse' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 (node24)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: pnpm
+        run: npm install --global "pnpm@${PNPM_VERSION}"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The tests of the program start the engine in a real Neovim.
+      - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1
+        with:
+          neovim: true
+          version: ${{ env.NVIM_VERSION }}
+      - name: Fetch the pinned engine (rules.nvim) and lib.nvim
+        run: |
+          commit="$(sed -n 's/^commit *= *//p' engine.lock)"
+          lib_commit="$(sed -n 's/^lib_commit *= *//p' engine.lock)"
+          rm -rf engine
+          mkdir engine
+          git clone --quiet https://github.com/WKDSteve/rules.nvim engine/rules.nvim
+          git -C engine/rules.nvim checkout --quiet "$commit"
+          git clone --quiet https://github.com/WKDSteve/lib.nvim engine/lib.nvim
+          git -C engine/lib.nvim checkout --quiet "$lib_commit"
+      - run: nvim --version | head -n1 && cargo --version && pnpm --version
+      # The binary embeds the page (crates/rules-hub/build.rs).
+      - name: Build the page
+        id: page
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui build
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # A temp dir of this job, empty at the start, as in the job rust. `mkdir` fails when the folder is there already.
+      - name: Temp dir of this job
+        id: job_temp
+        if: ${{ !cancelled() && steps.page.outcome == 'success' }}
+        run: |
+          dir="$RUNNER_TEMP/job-temp-$GITHUB_JOB-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$dir"
+          printf 'TEMP=%s\nTMP=%s\nTMPDIR=%s\nJOB_TEMP=%s\n' "$dir" "$dir" "$dir" "$dir" >> "$GITHUB_ENV"
+      - id: test
+        if: ${{ !cancelled() && steps.job_temp.outcome == 'success' }}
+        run: cargo test --workspace --locked
+      # As in rust; Neovim on Unix keeps its own temp folder as nvim.<user>, not nvim or nvim.0.
+      - name: The tests left nothing in the temp dir
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        run: python3 tools/check-temp-leftovers.py --dir "$JOB_TEMP" --strict --allow "nvim.$(id -un)"
 
   # The browser tests: the binary, the real engine (a real Neovim and the pinned rules.nvim), the system's Chrome,
   # axe on every view in both colour schemes, and a corpus of hostile rules. Then the test sheets.
