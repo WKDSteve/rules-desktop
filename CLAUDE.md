@@ -37,6 +37,10 @@ processes and releasing: [docs/](docs/).
   `python tools/check-control-chars.py`, `python tools/check-process-starts.py`, `python tools/check-color-literals.py
   --root ui/src --tokens ui/src/palette.css`. Test sheets: `TESTS/sheets/` with `.testing.lua` (testing.nvim); they run
   with `--strict` in the profile `browser`, as the CI job `e2e` runs them.
+- **Which system checks what** (hosted CI): Linux runs `hygiene`, `ui` and `rust-linux` (clippy and `cargo test
+  --workspace`); Windows runs `rust` (the same, the release build as a window program, the install scripts), `e2e` and
+  `web`. The local profiles run on the machine they are started on, so a branch for Unix is checked by `rust-linux`
+  only. A test that does not apply to a system is `#[ignore = "n/a: <reason>"]` there, not compiled away.
 - **Priority of the browser tests**: under Windows `pnpm e2e` raises itself to normal priority (`ui/e2e/priority.ts`,
   checked by `e2e/priority.spec.ts`), also below `testing ci commit`, which runs lowered: a BelowNormal process gets no CPU
   while processes of normal priority fill every core, and no longer wait helps against that.
