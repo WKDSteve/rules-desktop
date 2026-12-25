@@ -23,7 +23,7 @@
 
 <dialog bind:this={dialog} class="versions" aria-labelledby="versions-title" use:closeOnBackdrop={{ closeable: () => true }} {onclose}>
   <VersionsPanel {versions} {labels} id="versions-title" />
-  <form method="dialog"><button>{close}</button></form>
+  <form method="dialog" novalidate><button>{close}</button></form>
 </dialog>
 
 <style>
