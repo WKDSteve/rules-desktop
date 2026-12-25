@@ -1307,7 +1307,7 @@ test('help: the documentation opens from the menu and is searched, the name lead
 });
 
 test('help: Versions names the build, the kit and the engine beside its pin, and copies it as text', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.grantPermissions(['clipboard-write']);
   await pair(page);
   // The window and the panel are no part of the start: they come with the first opening.
   const chunks: string[] = [];
@@ -1339,9 +1339,22 @@ test('help: Versions names the build, the kit and the engine beside its pin, and
   await expectAccessible(page, 'the versions window');
 
   // The text for a report: the same groups, and no path of this machine.
+  // The page may write the clipboard, never read it (the permissions policy of the hub), so what is written is
+  // recorded on the way.
+  await page.evaluate(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = async (text: string) => {
+      await write(text);
+      w.__copied.push(text);
+    };
+  });
   await versions.getByRole('button', { name: 'Copy as text' }).click();
   await expect(versions.getByRole('status')).toHaveText(/Copied/);
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const writes = await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+  expect(writes).toHaveLength(1);
+  const copied = writes[0] ?? '';
   expect(copied).toContain('rules-desktop\n  Version: ');
   expect(copied).toContain('rules.nvim\n  Running: ');
   expect(copied).not.toMatch(/[A-Za-z]:[\\/]|\/(Users|home)\//);
