@@ -30,7 +30,7 @@
       {#each app.families as row (row.family)}
         <tr
           class:cursor={app.selectedFamily === row.family}
-          aria-selected={app.selectedFamily === row.family}
+          aria-current={app.selectedFamily === row.family ? 'true' : undefined}
           use:contextTarget={selectionTarget(row.family, { families: [row.family] })}
         >
           <th scope="row">

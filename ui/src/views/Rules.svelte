@@ -201,7 +201,7 @@
       <tbody>
         {#each shown as rule (rule.id)}
           {@const cls = app.classOfRule(rule)}
-          <tr id={`rule-${rule.id}`} use:contextTarget={ruleTarget(rule.id)} class:cursor={app.selectedId === rule.id} aria-selected={app.selectedId === rule.id}>
+          <tr id={`rule-${rule.id}`} use:contextTarget={ruleTarget(rule.id)} class:cursor={app.selectedId === rule.id} aria-current={app.selectedId === rule.id ? 'true' : undefined}>
             <td>
               <input
                 type="checkbox"
