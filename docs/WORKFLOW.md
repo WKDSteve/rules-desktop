@@ -2,8 +2,8 @@
 
 A walk through one sitting, from the start of the hub to the last rule you looked at. What each setting and variable
 means is in [USAGE.md](USAGE.md); what the hub does about security is in [SECURITY.md](SECURITY.md). The page reads the rule
-set and changes a rule through the engine (see section 5a); new rules are made in Neovim (`:Rules new`) or by hand in the
-vault for now. The page follows the files and shows every change by itself.
+set and changes a rule through the engine (see section 5a); new rules can also be made in Neovim (`:Rules new`) or by hand in the
+vault. The page follows the files and shows every change by itself.
 
 ## 1. Start
 
@@ -137,8 +137,8 @@ in the URL, so a copied address or a synced history carries no rule id and no pa
 ## 7. Change a rule and see it
 
 Edit or add a rule in Neovim or in the vault. The hub watches `<vault>/rulesets` and `.rules.json`; the list, the
-counters and the search follow within a moment. A window that gets the focus back asks for a scan as well; **View >
-Rescan** does it on demand. A rule that is open and disappears is closed with a note once the hub confirms it is gone.
+counters and the search follow within a moment. A window that gets the focus back asks for a scan as well; **Options >
+Read again** does it on demand. A rule that is open and disappears is closed with a note once the hub confirms it is gone.
 
 ## 8. What is shown as what
 

@@ -104,13 +104,14 @@ kit) live in the repository [appkit](https://github.com/WKDSteve/appkit):
 
 ## The runner
 
-CI (`ci.yml`), the rolling build (`rolling.yml`) and the release (`release.yml`) run on the maintainer's
-self-hosted Windows runner (`runs-on: [self-hosted, windows]`, Git Bash by its full path); only the Linux and macOS
-legs of the rolling build and the release run on GitHub-hosted runners. That is a choice, not a
-limit: the builds use the same Neovim, Chrome and toolchain the app is used with. Without a running runner a push or
-a tag stays "queued" (no red mark, discarded after 24 h).
+The rolling build (`rolling.yml`) and the release (`release.yml`) run on the maintainer's
+self-hosted Windows runner (`runs-on: [self-hosted, windows]`, Git Bash by its full path); their Linux and macOS
+legs and CI (`ci.yml`, `ubuntu-24.04` and `windows-2025`) run on GitHub-hosted runners. That is a choice, not a
+limit: the builds use the same Neovim, Chrome and toolchain the app is used with. Without a running runner a rolling build or
+a release stays "queued" (no red mark, discarded after 24 h).
 
-- The workflows start only on a push to `main`, a pushed tag, or a finished CI run of such a push. None of them has a
+- The workflows start only on a push to `main` (CI also on a `ci/<name>` branch), a pushed tag, a finished run of
+  the workflow before it, or by hand. None of them has a
   `pull_request` or `pull_request_target` trigger: a pull request from a fork could change the workflow and run its
   code on the runner's machine. Fork pull requests also need the maintainer's approval before any workflow runs.
 - Linux (`ubuntu-22.04`) and macOS (`macos-latest`, arm64) build on GitHub-hosted throw-away VMs,

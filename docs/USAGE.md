@@ -35,8 +35,8 @@ takes the code out of the address at once, trades it for a session and keeps the
 needs a second `open` (or `link`). The port is 17616
 (`RULES_DESKTOP_PORT`, `--port`, or `port` in `config.json`); when it is taken the hub says so and uses a free one.
 
-`rules-hub install [--autostart] [--shortcut]` copies the program to a fixed place and ends with the call that starts
-it and whether its folder is on `PATH`; `autostart on|off|status` starts the
+`rules-hub install [--autostart] [--shortcut] [--no-path]` copies the program to a fixed place and ends with the call that starts
+it; `autostart on|off|status` starts the
 hub with your login, and the menu Options of the page has the same switch; nothing registers it by itself; `uninstall [--purge-settings]` takes all of that away again (`scripts/uninstall.ps1` or
 `scripts/uninstall.sh` then removes the program file).
 
@@ -115,6 +115,6 @@ narrow window it folds open inside its menu.
 | "The hub is still reading the texts" | The first search comes a moment after the start; titles are searched meanwhile. |
 
 Variables the hub reads: `RULES_DESKTOP_PORT`, `RULES_DESKTOP_CONFIG_DIR`, `RULES_VAULT`, `RULES_NVIM`,
-`RULES_ENGINE_DIR`, `LIB_NVIM_DIR`, `RULES_HUB_UI_DIR` (a built `ui/dist` to serve instead of the one in the binary, for
+`RULES_ENGINE_DIR`, `LIB_NVIM_DIR`, `RULES_DESKTOP_PROJECT`, `RULES_DESKTOP_ALONE_SECS` (how long a hub in the background stays without a page), `RULES_HUB_UI_DIR` (a built `ui/dist` to serve instead of the one in the binary, for
 development) and `RULES_HUB_ENGINE=process` (one engine process per question instead of a persistent one; the search then finds
 titles only, since reading the text of every rule would be a process for each).
