@@ -40,12 +40,13 @@ return {
         "control-chars",
         "process-starts",
         "color-literals",
+        "lint-ps1-changed",
         "ui-install",
         "ui-check",
         "ui-lint-legacy",
         "ui-test",
       },
-      full = { "quick", "ui-build", "clippy", "rust-test" },
+      full = { "quick", "lint-ps1", "ui-build", "clippy", "rust-test" },
       browser = { "ui-install", "ui-build", "web-test", "web-build", "web-e2e", "build", "stage", "e2e", "sheets" },
     },
     steps = {
@@ -57,6 +58,20 @@ return {
       ["color-literals"] = {
         run = { "python", "tools/check-color-literals.py", "--root", "ui/src", "--tokens", "ui/src/palette.css" },
         timeout = "2m",
+      },
+      -- PSScriptAnalyzer as in the CI (one script, one version). It takes seconds, so quick runs it only when a .ps1 was
+      -- changed. Without the module it skips itself; nothing is installed here.
+      ["lint-ps1-changed"] = {
+        run = { "scripts/lint-ps1.ps1", "-Changed" },
+        when = { os = { "windows" } },
+        skip_exit = 3,
+        timeout = "3m",
+      },
+      ["lint-ps1"] = {
+        run = { "scripts/lint-ps1.ps1" },
+        when = { os = { "windows" } },
+        skip_exit = 3,
+        timeout = "3m",
       },
       ["ui-install"] = {
         run = { pnpm, "--dir", "ui", "install", "--frozen-lockfile", "--prefer-offline" },

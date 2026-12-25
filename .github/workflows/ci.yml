@@ -326,13 +326,7 @@ jobs:
         run: python tools/check-temp-leftovers.py --dir "$JOB_TEMP"
       - name: PSScriptAnalyzer on the scripts
         if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
-          Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop
-          $found = Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error, Warning
-          $found | Format-Table -AutoSize | Out-String | Write-Output
-          if ($found) { exit 1 }
+        run: pwsh -NoProfile -File scripts/lint-ps1.ps1 -Install
 
   # The browser tests: the binary, the real engine (a real Neovim and the pinned rules.nvim), the system's Chrome,
   # axe on every view in both colour schemes, and a corpus of hostile rules. Then the test sheets.
