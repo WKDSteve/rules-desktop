@@ -6,7 +6,7 @@
   // The mark of the app, from assets/icons of this repository (rule APP-11).
   import logo from '../../assets/icons/rules-desktop/rules-desktop-small.svg?url';
   import { helpItems } from 'appkit-ui/docs';
-  import { kitTexts, lookup } from 'appkit-ui/i18n';
+  import { coreTexts, lookup, type KitKey } from 'appkit-ui/i18n';
   import MenuBar, { type Menu } from 'appkit-ui/MenuBar.svelte';
   import { installNav } from 'appkit-ui/nav';
   import { routeHref } from 'appkit-ui/route';
@@ -37,8 +37,8 @@
 
   const t = (key: Key, params: Record<string, string | number> = {}) => translate(app.lang, key, params);
   /** A text of the kit's own parts (the Help menu, the documentation window), in the language of the page. */
-  const kit = (key: keyof (typeof kitTexts)['en'], params: Record<string, string | number> = {}) =>
-    lookup(kitTexts[app.lang], key, params);
+  const kit = (key: KitKey, params: Record<string, string | number> = {}) =>
+    lookup(coreTexts[app.lang], key, params);
   // The documentation window: opened at a document from the Help menu, or at its search box.
   let docsOpen = $state(false);
   let docsAt = $state<string | null>(null);
