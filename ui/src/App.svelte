@@ -65,7 +65,7 @@
     try {
       parts = versionsParts ??= await loadVersions();
     } catch {
-      app.notice = { key: 'notice.docs_failed' };
+      app.notice = { key: 'notice.versions_failed' };
       return;
     }
     versionsData = parts.versionsOf(await app.about(), __BUILD__, app.web === null ? 'desktop' : 'web', parts.systemOf(navigator), {

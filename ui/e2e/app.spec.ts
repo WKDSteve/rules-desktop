@@ -1254,6 +1254,26 @@ test('help: a documentation that does not come is said, and asking again opens i
   await expect(page.getByRole('dialog', { name: 'Documentation' })).toBeVisible();
 });
 
+test('help: versions that do not come are said as such, and asking again opens them', async ({ page }) => {
+  await pair(page);
+  await page.route(/\/assets\/VersionsDialog.*\.js$/, (route) => route.abort());
+  const open = async () => {
+    await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
+  };
+  await open();
+  await expect(page.getByText('The versions could not be loaded.')).toBeVisible();
+  await expect(page.getByText('The documentation could not be loaded.')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Versions' })).toHaveCount(0);
+  // The refused requests are this test's doing (the chunk is preloaded, then imported): no other finding is expected.
+  const seen = consoleProblems.get(page) ?? [];
+  expect([...new Set(seen)]).toEqual(['error: Failed to load resource: net::ERR_FAILED']);
+  seen.length = 0;
+  await page.unroute(/\/assets\/VersionsDialog.*\.js$/);
+  await open();
+  await expect(page.getByRole('dialog', { name: 'Versions' })).toBeVisible();
+});
+
 test('help: the documentation opens from the menu and is searched, the name leads to the overview, a click beside a dialog closes it', async ({
   page,
 }) => {
