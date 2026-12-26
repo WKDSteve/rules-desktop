@@ -5,4 +5,4 @@
 repo       = https://github.com/WKDSteve/rules.nvim
 commit     = 05c2951f93ca168c1b10ab3ccd2a2da5b40a1557
 lib_repo   = https://github.com/WKDSteve/lib.nvim
-lib_commit = c8820cc3eb8afda8efca7dec1353733e0e3bc211
+lib_commit = c5a253ffa813fc020b692c4403b76a93bf460e13
