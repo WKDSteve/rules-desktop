@@ -958,10 +958,21 @@ test('a class is set, a change that releases more is asked first, and only sourc
 
   // Releasing more is asked first; "No" writes nothing.
   const select = page.getByLabel('delta: Class', { exact: true });
+  // (a person has the focus on the field; `selectOption` alone does not move it there)
+  await select.focus();
   await select.selectOption('public');
   const ask = page.getByRole('alertdialog');
   await expect(ask).toBeVisible();
   expect(keys()['delta']).toEqual({ class: 'private' });
+  // The focus is on the answer that releases nothing, Tab stays in the question, Escape says no and gives the focus back.
+  await expect(ask.getByRole('button', { name: 'No', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(ask.getByRole('button', { name: 'Yes, release more', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(select).toBeFocused();
+  expect(keys()['delta']).toEqual({ class: 'private' });
+  await select.selectOption('public');
   await ask.getByRole('button', { name: 'No', exact: true }).click();
   await expect(ask).toHaveCount(0);
   expect(keys()['delta']).toEqual({ class: 'private' });
@@ -1200,6 +1211,11 @@ test('a rule set is made, moved to the archive and brought back, and nothing is 
   await row.getByRole('button', { name: 'Archive', exact: true }).click();
   const ask = page.getByRole('alertdialog', { name: 'Archive' });
   await expect(ask).toBeVisible();
+  await expect(ask.getByRole('button', { name: 'No', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Archive', exact: true })).toBeFocused();
+  await row.getByRole('button', { name: 'Archive', exact: true }).click();
   await ask.getByRole('button', { name: 'No', exact: true }).click();
   await expect(ask).toHaveCount(0);
   expect(existsSync(join(vault, 'rulesets', 'delta'))).toBe(true);
