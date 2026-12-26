@@ -81,6 +81,8 @@ version tag, not signed. `rules-hub --version` names the commit (`rules-hub 0.0.
 The newest green commit of `main` is built, and `latest` only moves forward: runs wait in one group and none
 is cancelled, and `prepare` builds nothing when the commit is not newer than the build that is up. The page of the release says what
 it is: `.github/rolling-notes.md`.
+All three systems are required, with one exception: a macOS job GitHub never gave a runner lets the build go up
+without the macOS file (`tools/rolling-files.py`), its page says so, and publish takes the earlier file off.
 
 ## The engine pin
 
