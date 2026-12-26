@@ -10,7 +10,10 @@
       cancel();
     };
     node.addEventListener('cancel', onCancel);
+    const opener = document.activeElement as HTMLElement | null;
     if (!node.open) node.showModal();
+    // APG alertdialog: the focus starts on the answer that changes nothing, not on the first button.
+    node.querySelector<HTMLElement>('[data-safe]')?.focus();
     return {
       update(next: () => void) {
         cancel = next;
@@ -18,6 +21,11 @@
       destroy() {
         node.removeEventListener('cancel', onCancel);
         if (node.open) node.close();
+        // The question leaves the page with its `{#if}`, and the browser then does not give the focus back by itself.
+        queueMicrotask(() => {
+          const at = document.activeElement;
+          if (opener?.isConnected && (at === null || at === document.body || node.contains(at))) opener.focus();
+        });
       },
     };
   }
@@ -132,7 +140,7 @@
       <p>{t('classes.confirm')}</p>
       <div class="row">
         <button type="button" disabled={app.writing} onclick={() => void app.confirmClass()}>{t('classes.confirm_yes')}</button>
-        <button type="button" onclick={() => app.cancelClass()}>{t('classes.confirm_no')}</button>
+        <button type="button" data-safe onclick={() => app.cancelClass()}>{t('classes.confirm_no')}</button>
       </div>
     </dialog>
   {/if}
@@ -142,7 +150,7 @@
       <p><strong>{shownText(app.archiveAsk)}</strong>: {t('rulesets.archive_confirm')}</p>
       <div class="row">
         <button type="button" disabled={app.writing} onclick={() => void app.archiveRuleset()}>{t('rulesets.archive_yes')}</button>
-        <button type="button" onclick={() => app.cancelArchive()}>{t('classes.confirm_no')}</button>
+        <button type="button" data-safe onclick={() => app.cancelArchive()}>{t('classes.confirm_no')}</button>
       </div>
     </dialog>
   {/if}
