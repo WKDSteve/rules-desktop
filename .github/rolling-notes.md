@@ -8,7 +8,7 @@
 curl -fsSL https://github.com/WKDSteve/rules-desktop/releases/download/latest/install.sh | sh
 ```
 
-Run it again to update. `uninstall.sh` removes it again. The archives are `rules-hub-x86_64-unknown-linux-gnu.tar.gz` and `rules-hub-aarch64-apple-darwin.tar.gz` (the program and its LICENSE); on macOS an archive downloaded by a browser is quarantined, the script's own download is not.
+Run it again to update. `uninstall.sh` removes it again. The archives are `rules-hub-x86_64-unknown-linux-gnu.tar.gz` and `rules-hub-aarch64-apple-darwin.tar.gz` (the program, its LICENSE and the third-party notices of the page); on macOS an archive downloaded by a browser is quarantined, the script's own download is not.
 
 **Windows:** download, check, install; nothing runs a script from the internet. For the current user, no administrator rights, in your own PowerShell (not elevated):
 
