@@ -253,6 +253,7 @@ describe('what the page is', () => {
       version: '1.2.3',
       engine: { version: '0.1.0', git: 'abc1234', nvim: 'web+Lua5.4' },
       engineProblem: null,
+      vault: null,
     });
   });
 

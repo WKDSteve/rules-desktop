@@ -17,6 +17,7 @@ test('a chosen folder is read, and its rules are shown and searched', async ({ p
   await page.getByRole('button', { name: choose }).click();
   await expect(page.locator('.connection')).toHaveText('live', { ignoreCase: true, timeout: 30_000 });
   await expectAccessible(page, 'the overview');
+  await expect(page).toHaveTitle(/^Rules - ./);
 
   await page.getByRole('link', { name: 'Rules', exact: true }).click();
   await expect(page.getByText('AA-01').first()).toBeVisible();

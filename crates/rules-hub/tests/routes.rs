@@ -841,6 +841,18 @@ async fn start_watching(engine: &Arc<FakeEngine>, dir: &std::path::Path) -> Hub 
     .await
 }
 
+#[tokio::test]
+async fn about_names_the_folder_of_the_vault_and_never_its_path() {
+    let dir = watched("title");
+    let hub = start_watching(&FakeEngine::new(), &dir).await;
+    let r = hub.get(&route("about")).await;
+    assert_eq!(r.status, 200, "{r:?}");
+    let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+    assert_eq!(r.json()["vault"], name.as_str());
+    let parent = dir.parent().unwrap().file_name().unwrap();
+    assert!(!r.json().to_string().contains(&*parent.to_string_lossy()));
+}
+
 /// The golden snapshot with another etag for DEP-01 and another digest: a change.
 fn changed_snapshot() -> String {
     let mut doc: Value = serde_json::from_str(SNAPSHOT).unwrap();

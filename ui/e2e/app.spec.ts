@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, isMachineFault, test } from './load-guard';
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible, violations, watchViolations } from './a11y';
@@ -116,8 +116,10 @@ test('the sign-out button is in every view and ends the session: the page is unp
     await page.goto(`/#view=${view}`);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   }
+  await expect(page).toHaveTitle(/^Rules - ./);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByText('This tab is not paired with the hub.')).toBeVisible();
+  await expect(page).toHaveTitle('Rules');
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('rules-desktop.session'))).toBeNull();
   const dead = await request.get(`${ORIGIN}/api/rules/snapshot`, { headers: { Authorization: `Bearer ${token}` } });
@@ -139,6 +141,11 @@ test('the data routes need a session and the page carries a strict policy', asyn
     headers: { Origin: 'https://evil.example', Authorization: `Bearer ${state().token}` },
   });
   expect(foreign.status()).toBe(403);
+});
+
+test('the title of the tab names the folder of the vault, not its path', async ({ page }) => {
+  await pair(page);
+  await expect(page).toHaveTitle(`Rules - ${basename(state().vault)}`);
 });
 
 test('the three views and their counters', async ({ page }) => {

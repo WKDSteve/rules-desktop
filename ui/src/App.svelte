@@ -16,6 +16,7 @@
   import { LANGS, translate, type Key, type Lang } from './lib/i18n';
   import { resolveKey } from 'appkit-ui/keymap';
   import { keymap, type ChordState } from './lib/keys';
+  import { pageTitle } from './lib/pageTitle';
   import { DOC_LIST, LICENSE, loadDocs, loadVersions, ONLINE_DOCS, REPO_URL } from './lib/docs';
   import type { Versions } from 'appkit-ui/versions';
   import { viewTab } from './lib/viewTabs';
@@ -104,7 +105,11 @@
     document.documentElement.lang = app.lang;
     if (app.theme === 'auto') delete document.documentElement.dataset['theme'];
     else document.documentElement.dataset['theme'] = app.theme;
-    document.title = t('app.title');
+    document.title = pageTitle(t('app.title'), app.vaultName);
+  });
+  // The hub names its vault with `about`; asked when the page has something to show (again after a break).
+  $effect(() => {
+    if (app.phase === 'ready' && app.web === null) void app.about();
   });
 
   const contextRegistry = $derived(createContextRegistry(app));

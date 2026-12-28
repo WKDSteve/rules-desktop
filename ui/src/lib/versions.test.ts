@@ -23,6 +23,7 @@ const about = (over: Partial<About> = {}): About => ({
   version: '0.1.0',
   engine: { version: '0.9.0', git: A.slice(0, 7), nvim: '0.12.2' },
   engineProblem: null,
+  vault: null,
   ...over,
 });
 

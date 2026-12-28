@@ -19,6 +19,8 @@ export interface About {
   engine: { version: string | null; git: string | null; nvim: string | null } | null;
   /** A short word for why the engine did not answer; `null` when it did or there is none. */
   engineProblem: string | null;
+  /** The name of the folder of the vault (never its path); `null` where the hub has none, and in the web variant. */
+  vault: string | null;
 }
 
 /** The class a file is shown with on this device (`sources.json`); `unclassified` is not released. */
@@ -198,6 +200,7 @@ export class Hub extends HubClient<Snapshot> {
           ? { version: part('version'), git: part('git'), nvim: part('nvim') }
           : null,
       engineProblem: text(doc['engine_problem']),
+      vault: text(doc['vault']),
     };
   }
 }

@@ -94,7 +94,7 @@ describe('the hub client', () => {
   it('reads hello, about, search and rescan at their routes', async () => {
     const { fetchFn, sent } = recording([
       () => json({ instance: 'i', version: '0.1.0', engine: { ready: false, problem: 'no_vault' } }),
-      () => json({ app: 'rules-desktop', version: '0.1.0', engine: null, engine_problem: 'engine_timeout', extra: 1 }),
+      () => json({ app: 'rules-desktop', version: '0.1.0', engine: null, engine_problem: 'engine_timeout', vault: 'my-vault', extra: 1 }),
       () => json({ status: 'ready', indexed: 4, total: 1, hits: [] }),
       () => new Response(null, { status: 202 }),
     ]);
@@ -109,6 +109,7 @@ describe('the hub client', () => {
       version: '0.1.0',
       engine: null,
       engineProblem: 'engine_timeout',
+      vault: 'my-vault',
     });
     expect((await hub.search('ä b')).status).toBe('ready');
     await hub.rescan();

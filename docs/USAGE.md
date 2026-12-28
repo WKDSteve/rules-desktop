@@ -95,6 +95,8 @@ Keys: `g h`, `g f`, `g v`, `g c`, `g w`, `g s`, `g l` switch the view; `j` and `
 `Ctrl+K` opens the palette (actions and rules in one box). The single keys can be switched off in the menu *Options*.
 Back and Forward of the browser walk through the views and the rules you opened.
 
+The title of the tab names the folder of the vault (`Rules - rules-vault`), so two open vaults are told apart.
+
 The menu bar has three menus. *View* holds the views and nothing else: Overview, Families, Rules and Views, and in the
 submenu *Check* Coverage, Waivers and Sources; its title names the view shown (German for instance *Ansicht, aktuell:
 Regeln*). *Options* holds the language (English, German), the appearance (as the system, light, dark), the behaviour

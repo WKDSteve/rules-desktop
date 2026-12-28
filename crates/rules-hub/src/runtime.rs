@@ -28,6 +28,8 @@ pub struct RulesRuntime {
     pub(crate) status: HubStatus,
     pub(crate) engine: Option<Arc<dyn Engine>>,
     pub(crate) store: Arc<SnapshotStore>,
+    /// The name of the folder of the vault, for the title of the page; never its path.
+    pub(crate) vault_name: Option<String>,
     /// The data classes of the rule sets on this device (`sources.json`).
     sources: RwLock<Arc<SourcePolicy>>,
     /// Where `sources.json` is kept; none: the classes cannot be changed from the page.
@@ -209,6 +211,10 @@ impl RulesRuntime {
         if let Some(index) = indexing {
             jobs.push(appkit_hub::search::spawn_indexer(index, &store));
         }
+        let vault_name = watch
+            .as_ref()
+            .and_then(|w| w.vault.file_name())
+            .map(|name| name.to_string_lossy().into_owned());
         // The watcher only says "look again"; the refresher does the looking.
         let (mut hints, mut watcher) = (None, None);
         if let Some(watch) = watch.filter(|_| engine.is_some()) {
@@ -231,6 +237,7 @@ impl RulesRuntime {
             status,
             engine,
             store,
+            vault_name,
             sources: RwLock::new(sources),
             config_dir: None,
             policy_edit: Mutex::new(()),

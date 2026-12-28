@@ -74,7 +74,7 @@ const way = mount(WebEntry, { target: root, props: { entry, lang } });
 const unsubscribe = entry.subscribe((state) => {
   if (state.step !== 'open' || session === null) return;
   unsubscribe();
-  void begin(session, state.folder, state.copy);
+  void begin(session, state.name, state.folder, state.copy);
 });
 void entry.start();
 
@@ -109,7 +109,7 @@ function watch(folder: FolderSession, changed: () => void): Watcher {
   return looking;
 }
 
-async function begin(folder: FolderSession, id: string | null, copy: boolean): Promise<void> {
+async function begin(folder: FolderSession, name: string, id: string | null, copy: boolean): Promise<void> {
   const client = await started;
   let policy = await policies.load(id);
   const web = createWebHub({
@@ -142,7 +142,7 @@ async function begin(folder: FolderSession, id: string | null, copy: boolean): P
     fetchFn: web.fetch,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     // Another folder is another start: nothing of this one is taken along, neither the view nor an open rule.
-    web: { chooseFolder: () => window.location.assign(window.location.pathname), readOnly: copy, text: entryText },
+    web: { chooseFolder: () => window.location.assign(window.location.pathname), folder: name, readOnly: copy, text: entryText },
   };
   const state = new AppState(env);
   const place = placeOf({ location: window.location, toRoute: navRoute, fromRoute: routeNav });

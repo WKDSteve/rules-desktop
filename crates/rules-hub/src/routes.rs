@@ -342,8 +342,8 @@ async fn sources(State(st): State<Arc<Shared>>, RawQuery(query): RawQuery) -> Re
     json_response(StatusCode::OK, body, None)
 }
 
-/// `GET /api/rules/about`: what this build is and which engine it runs. Without an engine, or with
-/// one that does not answer, the app is still told.
+/// `GET /api/rules/about`: what this build is, which engine it runs and the name of the vault's
+/// folder. Without an engine, or with one that does not answer, the app is still told.
 async fn about(State(st): State<Arc<Shared>>, RawQuery(query): RawQuery) -> Response {
     if let Some(response) = no_query(query.as_deref()) {
         return response;
@@ -373,7 +373,9 @@ async fn about(State(st): State<Arc<Shared>>, RawQuery(query): RawQuery) -> Resp
             }
         },
     };
-    let body = about_document(engine.as_ref(), problem);
+    let mut body = about_document(engine.as_ref(), problem);
+    // The name of the folder only: the page puts it in the title of its tab.
+    body["vault"] = json!(rt.vault_name);
     json_response(StatusCode::OK, body.to_string(), None)
 }
 

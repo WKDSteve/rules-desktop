@@ -121,6 +121,8 @@ export interface Env {
 /** `text`: what only this variant says (src/web/texts.ts), so that the page of the hub does not carry it. */
 export interface WebPage {
   chooseFolder(): void;
+  /** The name of the folder that was chosen. */
+  folder?: string;
   readOnly: boolean;
   text(lang: Lang, key: 'page.folder' | 'page.read_only' | 'page.sources' | 'page.classes' | 'page.waivers'): string;
 }
@@ -253,10 +255,21 @@ export class App {
     this.conflictMode = parseConflictMode(safe(() => env.prefs.getItem(PREF_KEYS.conflictMode)));
   }
 
+  /** The folder of the vault the hub reads, once it said so (`about`). */
+  private hubVault = $state<string | null>(null);
+
+  /** The name of the vault, for the title of the tab: the folder of the hub (with a session only), or the one chosen. */
+  get vaultName(): string | null {
+    if (this.web) return this.web.folder ?? null;
+    return this.phase === 'needs_pairing' ? null : this.hubVault;
+  }
+
   /** What the hub says of itself and of its engine, for the window "Versions"; null when it does not answer. */
   async about(): Promise<About | null> {
     try {
-      return await this.env.hub.about();
+      const about = await this.env.hub.about();
+      this.hubVault = about.vault;
+      return about;
     } catch {
       return null;
     }
