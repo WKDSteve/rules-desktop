@@ -1,40 +1,26 @@
 // What the buttons of a rule's files need besides the upload (views/AttachBar.svelte): the folder a file goes to, the
-// name of a picture taken here, and one picture of the screen. A small part of `ui/src/lib/capture.ts` of
-// tasks-desktop: this page records nothing and uses no camera.
+// name of a picture taken here, and one picture of the screen (`appkit-ui/capture`). This page records nothing and uses
+// no camera.
+import { policyOf, screenBlocked, screenFrame, stopStream, type Blocked as KitBlocked, type ScreenEnv } from 'appkit-ui/capture';
 
 /** The folder below `assets/` of the rule set a file goes to; none: the engine sorts it by its ending. */
 export type AssetKind = 'video' | 'image' | 'screenshot';
 
 /** Why a picture of the screen cannot be started here. */
-export type Blocked = 'unsupported' | 'insecure' | 'policy';
+export type Blocked = KitBlocked | 'insecure';
 
 /** What the page asks the browser: replaced in the tests. */
-export interface MediaEnv {
+export interface MediaEnv extends ScreenEnv {
   secure: boolean;
-  devices: Pick<MediaDevices, 'getDisplayMedia'> | undefined;
-  /** Whether the policy of the page lets it capture the display. */
-  allows: (feature: string) => boolean;
-}
-
-interface PolicyDocument {
-  featurePolicy?: { allowsFeature?: (feature: string) => boolean };
 }
 
 export function mediaEnv(win: Window = window): MediaEnv {
-  const policy = (win.document as unknown as PolicyDocument).featurePolicy;
-  return {
-    secure: win.isSecureContext,
-    devices: win.navigator.mediaDevices,
-    // A browser that cannot say what its policy is lets the page ask; the browser then refuses, and that is told.
-    allows: (feature) => (typeof policy?.allowsFeature === 'function' ? policy.allowsFeature(feature) : true),
-  };
+  return { secure: win.isSecureContext, devices: win.navigator.mediaDevices, allows: policyOf(win.document) };
 }
 
 /** Whether a picture of the screen can be started, and why not. `null`: the page may ask (the person can say no). */
 export function screenshotBlocked(env: MediaEnv): Blocked | null {
-  if (!env.secure) return 'insecure';
-  if (typeof env.devices?.getDisplayMedia !== 'function') return 'unsupported';
-  return env.allows('display-capture') ? null : 'policy';
+  return env.secure ? screenBlocked(env) : 'insecure';
 }
 
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -55,24 +41,16 @@ export function cancelled(error: unknown): boolean {
  * One picture of what the person chooses to show (a screen, a window, a tab), as a PNG. The capture ends as soon as
  * the picture is taken, also when taking it fails.
  */
-export async function screenFrame(devices: Pick<MediaDevices, 'getDisplayMedia'>, doc: Document = document): Promise<Blob> {
+export async function screenPicture(
+  devices: Pick<MediaDevices, 'getDisplayMedia'>,
+  video: HTMLVideoElement = document.createElement('video'),
+  frame: (video: HTMLVideoElement, stream: MediaStream) => Promise<Blob> = screenFrame,
+): Promise<Blob> {
   const stream = await devices.getDisplayMedia({ video: true, audio: false });
   try {
-    const video = doc.createElement('video');
-    video.muted = true;
-    video.srcObject = stream;
-    await video.play();
-    const canvas = doc.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext('2d');
-    if (!context || canvas.width === 0 || canvas.height === 0) throw new Error('no picture');
-    context.drawImage(video, 0, 0);
-    video.srcObject = null;
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no picture'))), 'image/png'),
-    );
+    return await frame(video, stream);
   } finally {
-    for (const track of stream.getTracks()) track.stop();
+    video.srcObject = null;
+    stopStream(stream);
   }
 }

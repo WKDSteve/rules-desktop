@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cancelled, captureName, mediaEnv, screenFrame, screenshotBlocked, type MediaEnv } from './capture';
+import { cancelled, captureName, mediaEnv, screenPicture, screenshotBlocked, type MediaEnv } from './capture';
 
 const env = (over: Partial<MediaEnv> = {}): MediaEnv => ({
   secure: true,
@@ -37,33 +37,19 @@ describe('a picture of the screen', () => {
     expect(cancelled('x')).toBe(false);
   });
 
-  it('ends the capture also when no picture comes of it', async () => {
-    const stop = vi.fn();
-    const stream = { getTracks: () => [{ stop }, { stop }] } as unknown as MediaStream;
-    const video = { play: async () => undefined, videoWidth: 0, videoHeight: 0 };
-    const canvas = { getContext: () => ({ drawImage: vi.fn() }), width: 0, height: 0 };
-    const doc = { createElement: (tag: string) => (tag === 'video' ? video : canvas) } as unknown as Document;
-    await expect(screenFrame({ getDisplayMedia: async () => stream }, doc)).rejects.toThrow('no picture');
-    expect(stop).toHaveBeenCalledTimes(2);
-  });
-
-  it('is the frame of the stream as a PNG, and the capture ends', async () => {
-    const stop = vi.fn();
-    const stream = { getTracks: () => [{ stop }] } as unknown as MediaStream;
-    const video = { play: async () => undefined, videoWidth: 4, videoHeight: 2, srcObject: null as unknown };
-    const drawImage = vi.fn();
+  it('ends the capture when the picture is taken, and also when no picture comes of it', async () => {
     const png = new Blob(['p'], { type: 'image/png' });
-    const canvas = {
-      getContext: () => ({ drawImage }),
-      width: 0,
-      height: 0,
-      toBlob: (done: (blob: Blob | null) => void, type: string) => done(type === 'image/png' ? png : null),
-    };
-    const doc = { createElement: (tag: string) => (tag === 'video' ? video : canvas) } as unknown as Document;
-    expect(await screenFrame({ getDisplayMedia: async () => stream }, doc)).toBe(png);
-    expect([canvas.width, canvas.height]).toEqual([4, 2]);
-    expect(drawImage).toHaveBeenCalledWith(video, 0, 0);
-    expect(video.srcObject).toBeNull();
-    expect(stop).toHaveBeenCalledTimes(1);
+    for (const frame of [async () => png, async () => Promise.reject(new Error('no picture'))]) {
+      const stop = vi.fn();
+      const stream = { getTracks: () => [{ stop }, { stop }] } as unknown as MediaStream;
+      const video = { srcObject: stream } as unknown as HTMLVideoElement;
+      const asked: unknown[] = [];
+      const devices = { getDisplayMedia: async (what: unknown) => (asked.push(what), stream) };
+      const taken = await screenPicture(devices, video, frame).catch((error: Error) => error.message);
+      expect(taken === png || taken === 'no picture').toBe(true);
+      expect(asked).toEqual([{ video: true, audio: false }]);
+      expect(video.srcObject).toBeNull();
+      expect(stop).toHaveBeenCalledTimes(2);
+    }
   });
 });

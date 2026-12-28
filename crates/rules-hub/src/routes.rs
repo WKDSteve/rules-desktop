@@ -46,7 +46,7 @@ pub const ROUTES: &[(&str, MakeRoute)] = &[
     ("ops", || post(crate::write::ops)),
     // The body is a file, read as a stream and counted by the handler: the limit of a JSON body is not its limit.
     ("upload", || {
-        post(crate::upload::upload).layer(axum::extract::DefaultBodyLimit::disable())
+        post(crate::upload::attach).layer(axum::extract::DefaultBodyLimit::disable())
     }),
     ("waivers", || get(crate::write::waivers)),
     ("rulesets", || get(crate::write::rulesets)),

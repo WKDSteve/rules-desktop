@@ -148,7 +148,7 @@ pub async fn start(s: Start) -> std::io::Result<RunningServer> {
     let max_age = s.limits.snapshot_max_age;
     // What a hub that was killed left of a transfer goes at the next start.
     if let Some(dir) = &s.upload_dir {
-        upload::sweep_leftovers(dir);
+        appkit_hub::upload::sweep(dir);
     }
     serve(
         ServeParts {

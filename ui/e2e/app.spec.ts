@@ -599,14 +599,14 @@ test('a file is put beside a rule with the buttons of its detail, and what needs
   await expect(bar.getByRole('button', { name: 'Attach file' })).toBeVisible();
 
   // The choice of Video: a file, and the camera, which this app does not use.
-  await bar.getByText('Video', { exact: true }).click();
+  await bar.locator('[data-choice="video"] summary').click();
   const video = bar.getByRole('group', { name: 'Video' });
   await expect(video.getByRole('button', { name: 'Upload a file' })).toBeVisible();
   // `aria-disabled` and still pressable (it says why): Playwright waits for an enabled element unless forced.
   await video.getByRole('button', { name: /Record with the camera/ }).click({ force: true });
   await expect(page.getByRole('status').filter({ hasText: 'This app does not use the camera.' })).toBeVisible();
   // Opening the other choice closes this one; Escape closes that and gives the focus back to its button.
-  await bar.getByText('Image', { exact: true }).click();
+  await bar.locator('[data-choice="image"] summary').click();
   await expect(video).toBeHidden();
   const image = bar.getByRole('group', { name: 'Image' });
   await expect(image.getByRole('button', { name: /Take a screenshot/ })).toBeVisible();
