@@ -159,3 +159,30 @@ it('a view is saved as a file of the vault and deleted again', async () => {
   done(await h.ops([saved.inverse]));
   expect(h.disk.files()).toEqual(fixture());
 }, 60_000);
+
+it('a rule is made with the next id and moved within a layout, and can be taken back', async () => {
+  const h = await start();
+  const made = done(await h.ops([{ op: 'new', ruleset: 'beta', family: 'BB', title: 'made in the page', severity: 'recommended' }]));
+  const path = `rulesets/beta/_rules/BB/${made.id}.md`;
+  expect(h.disk.files()[path]).toContain('made in the page');
+  expect(await h.ids()).toContain(made.id);
+  // Undo of `new` retires the rule (its id is never given twice); nothing else changes.
+  done(await h.ops([made.inverse]));
+  expect(h.disk.files()[path]).toBeUndefined();
+  expect(h.disk.files()[`rulesets/beta/_retired/BB/${made.id}.md`]).toContain('made in the page');
+  expect(await h.ids()).not.toContain(made.id);
+
+  // A layout of its own, naming BB-07 and a second rule.
+  const layout = 'rulesets/beta/_layouts/regeln/LIST.md';
+  const second = done(await h.ops([{ op: 'new', ruleset: 'beta', family: 'BB', title: 'the second one', severity: 'recommended' }])).id;
+  const m = await start({ ...h.disk.files(), [layout]: ['---', 'kind: layout', 'output: regeln/LIST.md', '---', '# List', '', '{{rule BB-07}}', `{{rule ${second}}}`, ''].join('\n') });
+  const held = m.disk.files();
+  const first = 'BB-07';
+  const moved = done(await m.ops([{ op: 'move', id: second, before: first }]));
+  const text = m.disk.files()[layout];
+  expect(text.indexOf(`{{rule ${second}`)).toBeLessThan(text.indexOf(`{{rule ${first}`));
+  done(await m.ops([moved.inverse]));
+  // The engine wrote the document the layout makes; the layout itself is back to its bytes.
+  expect(m.disk.files()).toEqual({ ...held, 'rulesets/beta/regeln/LIST.md': expect.any(String) });
+  expect(leftovers(m.disk)).toEqual([]);
+}, 60_000);
