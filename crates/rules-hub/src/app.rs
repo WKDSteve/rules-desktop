@@ -12,15 +12,14 @@ use appkit_core::registry::{self, HubRecord};
 use appkit_hub::config::FileConfig;
 use appkit_hub::discovery::AppInputs;
 use appkit_hub::env::Env;
-use appkit_hub::{HubStatus, Limits};
-use serde_json::Value;
+use appkit_hub::{frame, HubStatus, Limits};
 
 use crate::engine::{cli_config, probe, CliEngine, Engine, DISCOVERY};
 use crate::locate::ProcessLocator;
 use crate::sources::SourcePolicy;
 use crate::store::RefreshOptions;
 use crate::ui::UiFiles;
-use crate::{client, Editor, Start, Watch, IDENTITY};
+use crate::{Editor, Start, Watch, IDENTITY};
 
 /// What to do when the hub is started.
 #[derive(Debug, Clone, Default)]
@@ -34,31 +33,13 @@ fn app_dir(env: &Env) -> Result<PathBuf, String> {
     appkit_hub::instance::config_folder(env, &IDENTITY)
 }
 
-/// The port to try first: the option, the environment, the settings file, then the default.
+/// The port to try first (`appkit_hub::frame`): the option, the environment, the settings file, then the default.
 fn wanted_port(
     opts: &ServeOptions,
     file: &FileConfig<RulesSettings>,
     env: &Env,
 ) -> Result<u16, String> {
-    if let Some(p) = opts.port {
-        return Ok(p);
-    }
-    let port_var = IDENTITY.var("PORT");
-    if let Some(v) = env.get(&port_var) {
-        let text = v.to_string_lossy();
-        return text
-            .parse::<u16>()
-            .ok()
-            .filter(|p| *p >= 1024)
-            .ok_or_else(|| format!("{port_var} is not a port from 1024 to 65535: {text:?}"));
-    }
-    match file.port {
-        Some(p) if p < 1024 => Err(format!(
-            "port in config.json is not a port from 1024 to 65535: {p}"
-        )),
-        Some(p) => Ok(p),
-        None => Ok(IDENTITY.default_port),
-    }
+    frame::wanted_port(&IDENTITY, opts.port, file.port, env)
 }
 
 /// Is a hub of this app running according to `hub.json`? It is only believed when the process on
@@ -67,50 +48,20 @@ async fn running_hub(dir: &std::path::Path) -> Option<HubRecord> {
     appkit_hub::instance::running_hub(dir, &IDENTITY).await
 }
 
-/// Wait for Ctrl-C, or for SIGTERM where there is one.
-async fn wait_for_stop() {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{signal, SignalKind};
-        if let Ok(mut term) = signal(SignalKind::terminate()) {
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {}
-                _ = term.recv() => {}
-            }
-            return;
-        }
-    }
-    let _ = tokio::signal::ctrl_c().await;
-}
-
 /// Wait until the hub is to end: Ctrl-C (or SIGTERM), `rules-hub stop`, or, for a hub in the background, being left
 /// alone. Such a hub has no window to close: it ends itself once no page has been connected for a while, unless the
-/// person gave it an order to stay (the start with the login, a paired device, `keep_running` in `config.json`). The
-/// settings are read then, not at the start: the order may be new.
+/// person gave it an order to stay (the start with the login, a paired device, `keep_running` in `config.json`).
 async fn wait_until_over(running: &appkit_hub::RunningServer, dir: &std::path::Path, env: &Env) {
-    let presence = running.presence();
-    let stay = || {
-        let keep_running = match appkit_hub::config::load_file::<RulesSettings>(dir) {
-            Ok(file) => file.keep_running.unwrap_or(false),
-            // Settings that cannot be read are no reason to go: the order may stand in them (a typo while it was
-            // written, a file held for a moment). The hub stays and says why.
-            Err(e) => {
-                println!("the settings cannot be read, so the hub stays: {e}");
-                true
-            }
-        };
-        appkit_hub::background::has_order(
-            &crate::background::APP,
-            env,
-            keep_running,
-            running.paired_devices(),
-        )
+    let keep_running = || {
+        appkit_hub::config::load_file::<RulesSettings>(dir)
+            .map(|file| file.keep_running.unwrap_or(false))
+            .map_err(|e| e.to_string())
     };
+    let presence = running.presence();
+    let paired = || running.paired_devices();
     tokio::select! {
-        () = wait_for_stop() => {}
-        () = appkit_hub::background::left_alone(&crate::background::APP, env, &presence, stay) => {
-            println!("no page is connected and nothing asks the hub to stay: it ends");
-        }
+        () = frame::wait_for_stop() => {}
+        () = frame::left_alone(&crate::background::APP, env, &presence, paired, || false, keep_running) => {}
     }
 }
 
@@ -357,52 +308,8 @@ pub async fn serve(opts: ServeOptions) -> Result<(), String> {
 ///
 /// A text for the person at the terminal.
 pub async fn open() -> Result<String, String> {
-    let env = Env::from_process();
-    let dir = app_dir(&env)?;
-    let record = registry::read_record(&dir)
-        .map_err(|e| e.to_string())?
-        .ok_or("no hub is running (no hub.json)")?;
-    if record.app != IDENTITY.app {
-        return Err("hub.json is not from this app".to_owned());
-    }
-    let secret = registry::read_secret(&dir)
-        .map_err(|e| e.to_string())?
-        .ok_or("no control secret: the hub is not running")?;
-
-    // The secret goes only to the process that says it is this hub.
-    let hello = client::request(record.port, "GET", &IDENTITY.route("hello"), &[], "")
-        .await
-        .map_err(|e| format!("the hub does not answer on port {}: {e}", record.port))?;
-    let doc: Value = serde_json::from_str(&hello.body).map_err(|_| "not a hub on that port")?;
-    if doc["app"] != IDENTITY.app || doc["instance"].as_str() != Some(record.instance.as_str()) {
-        return Err(format!(
-            "port {} is not the hub of hub.json (a stale file, or another program)",
-            record.port
-        ));
-    }
-
-    let auth = format!("Bearer {secret}");
-    let reply = client::request(
-        record.port,
-        "POST",
-        "/api/control/pair",
-        &[
-            ("Content-Type", "application/json"),
-            ("Authorization", &auth),
-        ],
-        "{}",
-    )
-    .await
-    .map_err(|e| e.to_string())?;
-    if reply.status != 200 {
-        return Err(format!(
-            "the hub refused the request (HTTP {})",
-            reply.status
-        ));
-    }
-    let doc: Value = serde_json::from_str(&reply.body).map_err(|e| e.to_string())?;
-    let code = doc["code"].as_str().ok_or("the hub sent no code")?;
-    Ok(format!("http://127.0.0.1:{}/#pair={code}", record.port))
+    let dir = app_dir(&Env::from_process())?;
+    Ok(frame::pairing(&IDENTITY, &dir).await?.link())
 }
 
 /// The link of `open --rule <id>`: the pairing link of the running hub with the place the page opens at
@@ -415,47 +322,16 @@ pub async fn open_at(place: &crate::place::Place) -> Result<String, String> {
     Ok(format!("{}{}", open().await?, place.fragment()))
 }
 
-/// Is this the link `open` prints: the loopback address, a port, `/#pair=` and hex, after it at
-/// most the place of the page (`crate::place`), and nothing else a program could take as an option
-/// or a path?
+/// Is this the link `open` prints, after its code at most the place of the page (`crate::place`)?
 #[must_use]
 pub fn is_own_link(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("http://127.0.0.1:") else {
-        return false;
-    };
-    let Some((port, code)) = rest.split_once("/#pair=") else {
-        return false;
-    };
-    let code = match code.split_once('&') {
-        Some((code, place)) if crate::place::Place::read(place).is_some() => code,
-        Some(_) => return false,
-        None => code,
-    };
-    !port.is_empty()
-        && port.len() <= 5
-        && port.bytes().all(|b| b.is_ascii_digit())
-        && !code.is_empty()
-        && code.len() <= 128
-        && code.bytes().all(|b| b.is_ascii_hexdigit())
+    frame::own_link(url, is_place).is_some()
 }
 
-/// Open a link of `open` in the default browser. The link is the hub's own, and nothing else is
-/// passed.
-///
-/// # Errors
-///
-/// The link is not the hub's own, or the program that opens links could not be started.
-pub fn launch(url: &str) -> Result<(), String> {
-    if !is_own_link(url) {
-        return Err("the link is not the hub's own: not opened".to_owned());
-    }
-    // The port of the link is the only one the browser helper is allowed to open.
-    let port = url
-        .strip_prefix("http://127.0.0.1:")
-        .and_then(|rest| rest.split_once('/'))
-        .and_then(|(port, _)| port.parse::<u16>().ok())
-        .ok_or("the link has no port: not opened")?;
-    appkit_hub::browser::open(url, &[port])
+/// Whether what follows the code of a link is a place this app writes.
+#[must_use]
+pub fn is_place(text: &str) -> bool {
+    crate::place::Place::read(text).is_some()
 }
 
 #[cfg(test)]
@@ -514,7 +390,7 @@ mod tests {
             "http://127.0.0.1:17616/other",
             "http://evil.example/#pair=ab",
         ] {
-            let err = launch(bad).unwrap_err();
+            let err = frame::launch(bad, is_place).unwrap_err();
             assert!(err.contains("not opened"), "{bad}: {err}");
         }
     }

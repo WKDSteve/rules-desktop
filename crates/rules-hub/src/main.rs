@@ -10,16 +10,21 @@
 //! the terminal's console. A debug build stays a console program.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use appkit_core::console::{self, Console};
-use appkit_hub::cli::{self, Parsed, Verb};
+use appkit_hub::background::Background;
+use appkit_hub::program::{self, Failed, Program, Step, Words};
 use rules_hub::app::{self, ServeOptions};
-use rules_hub::background::{self, Autostart, InstallOptions, UninstallOptions};
-
-/// The command in the terminal (the program is `rules-hub`).
-const COMMAND: &str = "rules-desktop";
+use rules_hub::place::Place;
+use rules_hub::{background, IDENTITY};
 
 /// The commands of rules-desktop that are not common to the hub apps, by the name `help <command>` takes.
-const OWN_USAGE: [(&str, &str); 4] = [
+///
+/// `open --rule` is a place another app of the family asks for. `help open` names the word, which is how that app
+/// learns that the installed program knows it.
+const OWN: [(&str, &str); 5] = [
+    (
+        "open",
+        "  rules-desktop open --rule <id>              the page in the browser at that rule\n",
+    ),
     (
         "serve",
         "  rules-desktop serve [--port <1024-65535>]   run the hub in this terminal until Ctrl-C
@@ -49,284 +54,86 @@ const OWN_USAGE: [(&str, &str); 4] = [
     ),
 ];
 
-/// What `open` takes here beyond the common command: a place another app of the family asks for. `help open` names
-/// the word, which is how that app learns that the installed program knows it.
-const OPEN_RULE: &str =
-    "  rules-desktop open --rule <id>              the page in the browser at that rule\n";
-
-/// The own commands of the app, for the tab completion (`usage` explains `areas`).
-fn own_words() -> Vec<&'static str> {
-    OWN_USAGE
-        .iter()
-        .map(|(name, _)| if *name == "usage" { "areas" } else { *name })
-        .collect()
-}
-
-/// The text of `help`: the common commands, then the own ones, then what the background hub does.
-fn usage() -> String {
-    let mut out = String::from("usage:\n");
-    out.push_str(&cli::usage_lines(COMMAND));
-    out.push_str(OPEN_RULE);
-    for (_, lines) in OWN_USAGE {
-        out.push_str(lines);
-    }
-    out.push_str(
-        "\nThe hub in the background has no window (its log: rules-desktop logs). It ends itself a while after the
+/// What the program says about itself.
+const WORDS: Words = Words {
+    identity: &IDENTITY,
+    own: &OWN,
+    also: &[],
+    after: "\nThe hub in the background has no window (its log: rules-desktop logs). It ends itself a while after the
 last page closed (ten minutes; RULES_DESKTOP_ALONE_SECS, 1 to 86400 seconds, sets another time), unless it starts
 with your login, a device is paired, keep_running is set in config.json or what started it asks for it
 (RULES_DESKTOP_STAY, as hub-desktop sets it).
 A hub that `start --open` or `open` started is stopped again when the page cannot be opened.
 Exit codes: 0 done, 1 failed (status: the hub does not run), 2 wrong arguments.",
-    );
-    out
-}
+};
 
-/// What one command does, for `help <command>`: the common text or the own one.
-fn help_of(command: &str) -> Option<String> {
-    cli::help(command, COMMAND)
-        .map(|text| {
-            if command == "open" {
-                format!("{}\n{}", text.trim_end(), OPEN_RULE.trim_end())
-            } else {
-                text
-            }
-        })
-        .or_else(|| {
-            OWN_USAGE
-                .iter()
-                .find(|(name, _)| *name == command)
-                .map(|(_, lines)| lines.trim_end().to_owned())
-        })
+/// rules-hub as a program; the common commands are the kit's (`appkit_hub::program`).
+struct Rules;
+
+impl Program for Rules {
+    fn app(&self) -> &Background<'static> {
+        &background::APP
+    }
+
+    fn words(&self) -> Words {
+        WORDS
+    }
+
+    fn version_line(&self) -> String {
+        rules_hub::version_line()
+    }
+
+    fn link(&self) -> Step<'_, Result<String, String>> {
+        Box::pin(app::open())
+    }
+
+    fn is_place(&self, text: &str) -> bool {
+        app::is_place(text)
+    }
+
+    fn own<'a>(&'a self, args: &'a [String]) -> Step<'a, Result<i32, Failed>> {
+        Box::pin(async move { run_own(args).await.map(|()| 0) })
+    }
 }
 
 /// `open --rule <id>`: the hub in the background, then its page in the browser at that rule. The page shows the
 /// rule; nothing is written.
-fn open_place(
-    place: rules_hub::place::Place,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>> {
-    Box::pin(async move {
-        let started = background::start().await?;
-        print!("{started}");
-        let print_only = print_only();
-        let page = async {
-            let url = app::open_at(&place).await?;
-            if print_only {
-                println!("{url}");
-                Ok(())
-            } else {
-                app::launch(&url)
-            }
-        };
-        open_or_stop(&started, page, background::stop).await
-    })
-}
-
-/// Why the program ends without having done its work, and with which exit code.
-struct Failed {
-    message: String,
-    code: i32,
-}
-
-impl Failed {
-    /// Wrong arguments: exit code 2.
-    fn usage(message: String) -> Self {
-        Self {
-            message,
-            code: cli::USAGE_EXIT,
-        }
-    }
-}
-
-impl From<String> for Failed {
-    /// A command that failed: exit code 1.
-    fn from(message: String) -> Self {
-        Self { message, code: 1 }
-    }
-}
-
-fn parse_port(args: &[String]) -> Result<Option<u16>, Failed> {
-    match args {
-        [] => Ok(None),
-        [flag, value] if flag == "--port" => value
-            .parse::<u16>()
-            .ok()
-            .filter(|p| *p >= 1024)
-            .map(Some)
-            .ok_or_else(|| {
-                Failed::usage(format!(
-                    "--port must be a number from 1024 to 65535, not {value:?}"
-                ))
-            }),
-        _ => Err(Failed::usage(usage())),
-    }
-}
-
-/// Open the page of the hub that was just started or found, in the browser (`print_only`: print the link instead).
-/// Its future is on the heap and made here, not in the `match` of `run`: a large future there takes room in the stack
-/// of the main thread for every command, which overflows it in a debug build.
-fn open_page(
-    started: String,
-    print_only: bool,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>> {
-    Box::pin(async move {
-        let page = async {
-            let url = app::open().await?;
-            if print_only {
-                println!("{url}");
-                Ok(())
-            } else {
-                app::launch(&url)
-            }
-        };
-        open_or_stop(&started, page, background::stop).await
-    })
-}
-
-/// Open the page of the hub that was just started or found (`started` is what the start printed). A hub this call
-/// started for the page does not stay behind when the page cannot be opened: nobody would see it, and in the
-/// background it has no window to close. One that ran already is not this call's to stop.
-async fn open_or_stop<P, S, F>(started: &str, page: P, stop: S) -> Result<(), String>
-where
-    P: std::future::Future<Output = Result<(), String>>,
-    S: FnOnce() -> F,
-    F: std::future::Future<Output = Result<String, String>>,
-{
-    let Err(why) = page.await else {
-        return Ok(());
-    };
-    if !appkit_hub::background::started_now(started) {
-        return Err(why);
-    }
-    Err(match stop().await {
-        Ok(_) => format!("{why}; the hub that was started for the page is stopped again"),
-        Err(left) => format!("{why}; the hub that was started for the page still runs: {left}"),
-    })
-}
-
-/// A console that was opened by a double click closes with the program: an error is read before that.
-fn wait_for_enter() {
-    use std::io::{BufRead, IsTerminal, Write};
-    if std::io::stdin().is_terminal() {
-        eprint!("Press Enter to close this window.");
-        let _ = std::io::stderr().flush();
-        let _ = std::io::stdin().lock().lines().next();
-    }
-}
-
-/// Whether the link of a page is printed instead of opened (`RULES_DESKTOP_NO_LAUNCH`: the tests).
-fn print_only() -> bool {
-    std::env::var_os(rules_hub::IDENTITY.var("NO_LAUNCH")).is_some()
-}
-
-/// The hub in the background, then its page in the browser (`start --open`, `open`, `restart --open`).
-async fn start_and_open() -> Result<(), String> {
+async fn open_place(place: Place) -> Result<(), String> {
     let started = background::start().await?;
-    print!("{started}");
-    open_page(started, print_only()).await
-}
-
-/// The command the arguments name; the exit code when it ran. Apart from `main` so that its future lives on the heap:
-/// the main thread of Windows has 1 MB of stack, and the future of all the commands together is too big for it in a
-/// debug build; each command is boxed on its own.
-async fn run(args: Vec<String>) -> Result<i32, Failed> {
-    // A place of the page, before the common commands: `open` takes no word there.
-    if args.len() >= 2 && args[0] == "open" && args[1] == "--rule" {
-        let [id] = &args[2..] else {
-            return Err(Failed::usage(usage()));
-        };
-        let place = rules_hub::place::Place::rule(id).map_err(Failed::usage)?;
-        open_place(place).await?;
-        return Ok(0);
-    }
-    let verb = match cli::parse(&args) {
-        Parsed::Common(verb) => verb,
-        Parsed::Usage(text) => return Err(Failed::usage(text)),
-        Parsed::Own => return Box::pin(run_own(&args)).await.map(|()| 0),
-    };
-    match verb {
-        Verb::Click | Verb::Start { open: true } | Verb::Open => {
-            Box::pin(start_and_open()).await?;
-        }
-        Verb::Start { open: false } => print!("{}", Box::pin(background::start()).await?),
-        Verb::Stop => print!("{}", Box::pin(background::stop()).await?),
-        Verb::Restart { open } => {
-            print!("{}", Box::pin(background::stop()).await?);
-            if open {
-                Box::pin(start_and_open()).await?;
-            } else {
-                print!("{}", Box::pin(background::start()).await?);
-            }
-        }
-        Verb::Status { json } => {
-            let status = Box::pin(cli::status(&background::APP, rules_hub::version())).await;
-            if json {
-                println!("{}", status.json());
-            } else {
-                print!("{}", status.text());
-            }
-            return Ok(status.exit_code());
-        }
-        Verb::Link => println!("{}", Box::pin(app::open()).await?),
-        Verb::Logs { lines, follow } => {
-            Box::pin(cli::logs(&background::APP, lines, follow)).await?;
-        }
-        Verb::Paths => print!("{}", cli::paths(&background::APP)),
-        Verb::Completions(shell) => print!(
-            "{}",
-            cli::completions_script(shell, &[COMMAND, "rules-hub"], &own_words())
-        ),
-        Verb::Version => println!("{}", rules_hub::version_line()),
-        Verb::Help(None) => println!("{}", usage()),
-        Verb::Help(Some(command)) => match help_of(&command) {
-            Some(text) => println!("{text}"),
-            None => {
-                return Err(Failed::usage(format!(
-                    "no command {command:?}\n\n{}",
-                    usage()
-                )));
-            }
-        },
-    }
-    Ok(0)
+    let page = async { Rules.show(&app::open_at(&place).await?) };
+    Rules.open_after(started, Box::pin(page)).await
 }
 
 /// The commands of rules-desktop itself.
 async fn run_own(args: &[String]) -> Result<(), Failed> {
-    match args.first().map(String::as_str) {
-        Some("serve") => {
-            let port = parse_port(&args[1..])?;
+    let Some((command, rest)) = args.split_first() else {
+        return Err(WORDS.wrong());
+    };
+    match command.as_str() {
+        "open" => match rest {
+            [word, id] if word == "--rule" => {
+                let place = Place::rule(id).map_err(Failed::usage)?;
+                Box::pin(open_place(place)).await?;
+            }
+            _ => return Err(WORDS.wrong()),
+        },
+        "serve" => {
+            let port = program::port_words(&WORDS, rest)?;
             Box::pin(app::serve(ServeOptions { port })).await?;
         }
-        Some("install") => {
-            let mut opts = InstallOptions::default();
-            for arg in &args[1..] {
-                match arg.as_str() {
-                    "--autostart" => opts.autostart = true,
-                    "--shortcut" => opts.shortcut = true,
-                    word if opts.take_word(word) => {}
-                    _ => return Err(Failed::usage(usage())),
-                }
-            }
+        "install" => {
+            let opts = program::install_words(&WORDS, rest, |_| false)?;
             print!("{}", Box::pin(background::install(opts)).await?);
         }
-        Some("uninstall")
-            if args.len() == 1 || (args.len() == 2 && args[1] == "--purge-settings") =>
-        {
-            let opts = UninstallOptions {
-                purge_settings: args.len() == 2,
-            };
+        "uninstall" => {
+            let opts = program::uninstall_words(&WORDS, rest)?;
             print!("{}", Box::pin(background::uninstall(opts)).await?);
         }
-        Some("autostart") if args.len() == 2 => {
-            let what = match args[1].as_str() {
-                "on" => Autostart::On,
-                "off" => Autostart::Off,
-                "status" => Autostart::Status,
-                _ => return Err(Failed::usage(usage())),
-            };
+        "autostart" => {
+            let what = program::autostart_word(&WORDS, rest)?;
             print!("{}", background::autostart(what)?);
         }
-        _ => return Err(Failed::usage(usage())),
+        _ => return Err(WORDS.wrong()),
     }
     Ok(())
 }
@@ -341,40 +148,21 @@ fn main() {
 
 #[tokio::main]
 async fn hub_main() {
-    // Before the first line is written.
-    let console = console::attach_parent();
-    console::report_panics("rules-hub");
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let by_click = args.is_empty();
-    match Box::pin(run(args)).await {
-        Ok(0) => {}
-        // `status` of a hub that does not run: said on stdout already, only the exit code is left.
-        Ok(code) => std::process::exit(code),
-        Err(failed) => {
-            // stderr, or a message box when nobody reads it (the link of a window program).
-            console::report("rules-hub", &failed.message);
-            // In the console of a terminal the shell reads the same keys: only a console of its own waits.
-            if by_click && console == Console::Own {
-                wait_for_enter();
-            }
-            std::process::exit(failed.code);
-        }
-    }
+    program::run_main(&Rules).await;
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{help_of, open_or_stop, usage};
+    use super::WORDS;
     use appkit_hub::background::{alone_grace, has_order, stay_var};
     use appkit_hub::env::Env;
     use rules_hub::background::APP;
     use rules_hub::IDENTITY;
-    use std::cell::Cell;
     use std::time::Duration;
 
     #[test]
     fn the_help_of_serve_says_where_the_port_comes_from() {
-        let serve = help_of("serve").unwrap();
+        let serve = WORDS.help_of("serve").unwrap();
         for word in [IDENTITY.var("PORT"), IDENTITY.default_port.to_string()] {
             assert!(serve.contains(&word), "{word}: {serve}");
         }
@@ -382,7 +170,7 @@ mod tests {
 
     #[test]
     fn the_usage_names_what_keeps_a_hub_in_the_background() {
-        let text = usage();
+        let text = WORDS.usage();
         // The starter's word is an order to stay, so the help lists it.
         let stay = stay_var(&IDENTITY);
         let tests = IDENTITY.var("NO_LOGIN_SYNC");
@@ -403,58 +191,10 @@ mod tests {
         assert!(text.contains(&range), "{range}: {text}");
     }
 
-    const STARTED: &str = "the hub runs in the background (port 1, process 2)\n";
-    const FOUND: &str = "a hub is already running (port 1, process 2)\n";
-
-    async fn run(
-        started: &str,
-        page: Result<(), String>,
-        stop: Result<String, String>,
-    ) -> (Result<(), String>, bool) {
-        let stopped = Cell::new(false);
-        let said = open_or_stop(started, async { page }, || {
-            stopped.set(true);
-            async { stop }
-        })
-        .await;
-        (said, stopped.get())
-    }
-
-    #[tokio::test]
-    async fn a_hub_started_for_a_page_that_does_not_open_is_stopped_again() {
-        let (said, stopped) = run(STARTED, Err("no browser".to_owned()), Ok(String::new())).await;
-        assert!(stopped);
-        let why = said.unwrap_err();
-        assert!(
-            why.starts_with("no browser; ") && why.ends_with("is stopped again"),
-            "{why}"
-        );
-
-        let (said, stopped) = run(
-            STARTED,
-            Err("no browser".to_owned()),
-            Err("denied".to_owned()),
-        )
-        .await;
-        assert!(stopped);
-        assert!(said.unwrap_err().ends_with("still runs: denied"));
-    }
-
-    #[tokio::test]
-    async fn a_hub_that_ran_already_or_a_page_that_opened_stops_nothing() {
-        let (said, stopped) = run(FOUND, Err("no browser".to_owned()), Ok(String::new())).await;
-        assert_eq!(said, Err("no browser".to_owned()));
-        assert!(!stopped, "the hub was not started by this call");
-
-        let (said, stopped) = run(STARTED, Ok(()), Ok(String::new())).await;
-        assert_eq!(said, Ok(()));
-        assert!(!stopped);
-    }
-
     /// The kit starts a hub with the login through a link in the Startup folder (appkit-hub `background`).
     #[test]
     fn the_help_of_autostart_names_the_link_in_the_startup_folder() {
-        let text = super::help_of("autostart").unwrap();
+        let text = WORDS.help_of("autostart").unwrap();
         let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(words.contains("a link in the Startup folder"), "{text}");
         assert!(!words.contains("Run key"), "{text}");
