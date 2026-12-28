@@ -171,12 +171,13 @@ the install script of appkit's [release-kit](https://github.com/WKDSteve/appkit/
 this app and the channel: it is for build machines (`scripts/test-install.*` try it against the hub in the CI of every
 commit and in the build of every release), not the way a person installs.
 
-**Or build this checkout and install it** (Windows; Rust and Node):
+**Or build this checkout and install it** (Rust and Node):
 the same steps as the rolling build, then `rules-hub install` of the program built here. Nothing is downloaded but the packages
 of the lock files, and a file built on the machine carries no mark for SmartScreen to stop.
 
 ```
 .\scripts\build-install.ps1 [-BuildOnly] [-InstallArgs '--shortcut']
+scripts/build-install.sh [--build-only] [-- --shortcut]      # Linux/macOS
 ```
 
 ```
