@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../e2e/a11y';
-import { editFile, expectQuiet, fakePicker, openPage, vaultFiles } from './page';
+import { editFile, expectQuiet, fakePicker, goTo, live, openPage, vaultFiles } from './page';
 
 test.use({ locale: 'en-US' });
 
@@ -15,11 +15,11 @@ test('a chosen folder is read, and its rules are shown and searched', async ({ p
   await expect(page.getByRole('button', { name: choose })).toBeVisible();
   await expectAccessible(page, 'the way in');
   await page.getByRole('button', { name: choose }).click();
-  await expect(page.locator('.connection')).toHaveText('live', { ignoreCase: true, timeout: 30_000 });
+  await expect(live(page)).toContainText('live', { ignoreCase: true, timeout: 30_000 });
   await expectAccessible(page, 'the overview');
   await expect(page).toHaveTitle(/^Rules - ./);
 
-  await page.getByRole('link', { name: 'Rules', exact: true }).click();
+  await goTo(page, 'Rules');
   await expect(page.getByText('AA-01').first()).toBeVisible();
   await page.getByRole('button', { name: 'Never ignore an error' }).click();
   await expect(page.locator('pre.text')).not.toBeEmpty();
@@ -31,7 +31,7 @@ test('a file that changes in the folder is shown after the look at it', async ({
   await fakePicker(page, vaultFiles());
   const watch = await openPage(page);
   await page.getByRole('button', { name: choose }).click();
-  await page.getByRole('link', { name: 'Rules', exact: true }).click();
+  await goTo(page, 'Rules');
   await expect(page.getByText('AA-01').first()).toBeVisible();
   await expect(page.getByText('ZZ-07')).toHaveCount(0);
   const text = ['#### `ZZ-07` - Came later', '', '```rule', 'id = "ZZ-07",', 'severity = "recommended",', '```', '', 'Text.', ''];

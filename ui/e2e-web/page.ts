@@ -133,3 +133,16 @@ export async function expectQuiet(page: Page, watch: Watch): Promise<void> {
   expect(watch.violations).toEqual([]);
   expect(watch.errors).toEqual([]);
 }
+
+/** Goes to a view: its area in the rail when another one is shown, then its tab. */
+export async function goTo(page: Page, name: string): Promise<void> {
+  const tab = page.getByRole('tab', { name, exact: true });
+  const area = ['Coverage', 'Waivers', 'Sources'].includes(name) ? 'Check' : 'Rule set';
+  const link = page.getByRole('navigation').getByRole('link', { name: area, exact: true });
+  await link.waitFor();
+  if ((await tab.count()) === 0) await link.click();
+  await tab.click();
+}
+
+/** The folder is read and shown. */
+export const live = (page: Page) => page.locator('[data-status="connection"]');

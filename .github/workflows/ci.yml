@@ -215,10 +215,10 @@ jobs:
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm build
-      # What the build ships has a number (measured 504.5 kB on 2026-12-25: 492.7 kB and the versions window, which loads
-      # with its first opening), so that a page does not only grow. Over it: find what grew before raising it.
+      # What the build ships has a number (measured 575.4 kB on 2026-12-29: 514.4 kB and the shell of the kit, with its rail,
+      # tabs, side bar, status bar and the options window), so that a page does not only grow. Over it: find what grew before raising it.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: python3 ../tools/check-dist-size.py dist --budget 515
+        run: python3 ../tools/check-dist-size.py dist --budget 585
       # The part of it that every start parses: views and dialogs that load on demand do not count, a static import that
       # brings one back does.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}

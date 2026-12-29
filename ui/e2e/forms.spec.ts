@@ -16,10 +16,15 @@ async function pair(page: Page): Promise<void> {
   await page.addInitScript((token) => sessionStorage.setItem('rules-desktop.session', token), state().token);
   await page.goto('/');
   await expect(page.getByRole('menubar')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'live' })).toBeVisible();
+  await expect(page.locator('[data-status="connection"]')).toContainText('live');
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+/** Goes to a view: its area in the rail when another one is shown, then its tab. */
+const nav = async (page: Page, name: string): Promise<void> => {
+  const tab = page.getByRole('tab', { name, exact: true });
+  if ((await tab.count()) === 0) await page.getByRole('navigation').locator('a:not([aria-current])').click();
+  await tab.click();
+};
 
 /** Whether the page asks before it is left: what a `beforeunload` listener does with the event. */
 const asksBeforeLeaving = (page: Page): Promise<boolean> =>

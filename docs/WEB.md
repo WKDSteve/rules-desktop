@@ -20,7 +20,7 @@ changed; the comment at the top of the file names the commit it was built from.
 
 - The folder is the one with `rulesets` in it. Read are its `.md` files, its `.rules.json` and the
   `.gitkeep` of an empty rule set; hidden folders and `node_modules` are not entered.
-- *Options > Choose another folder* leads back to the choice.
+- *Actions > Choose another folder* leads back to the choice.
 
 Not in this page: the waivers (they belong to a project, a folder beside the vault) and opening a file in the editor.
 

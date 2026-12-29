@@ -1,4 +1,4 @@
-// What the window "Versions" shows (the panel is the kit's, the same in every app): the build of this page
+// What the page "About" of the options shows (the panel is the kit's, the same in every app): the build of this page
 // (`__BUILD__`, buildInfo.ts) put together with what the hub says of itself and of the engine that answers (`about`).
 
 import type { Versions } from 'appkit-ui/versions';

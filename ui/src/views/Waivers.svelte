@@ -148,7 +148,7 @@
                   <br /><span class="muted">{item.paths.map(shownText).join(', ')}</span>
                 {/if}
               </td>
-              <td>{item.expires ?? t('waiver.no_end')}</td>
+              <td class="day">{item.expires ?? t('waiver.no_end')}</td>
               <td>
                 {#if item.expired}<span class="flag bad">{t('waiver.expired')}</span>{/if}
                 {#if !item.known}<span class="flag warn">{t('waiver.unknown')}</span>{/if}
@@ -281,9 +281,15 @@
     text-align: left;
     vertical-align: baseline;
   }
+  /* A heading and a word are not broken into letters to make a column narrower. */
   thead th {
+    overflow-wrap: break-word;
     color: var(--muted);
     font-size: 0.8rem;
+  }
+  tbody th,
+  .day {
+    white-space: nowrap;
   }
   .flag {
     border: 1px solid var(--line);

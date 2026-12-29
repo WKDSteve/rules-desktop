@@ -5,7 +5,7 @@
   import { familyTotals } from '../lib/families';
   import { numberText, translate, type Key } from '../lib/i18n';
   import { shownText } from '../lib/ruletext';
-  import { unclassifiedCount } from '../lib/sources';
+  import { findingsOf } from '../lib/findings';
   import { reinstateOp } from '../lib/write';
 
   let { app }: { app: App } = $props();
@@ -13,12 +13,9 @@
 
   const snap = $derived(app.snapshot);
   const totals = $derived(familyTotals(app.families));
-  const loadErrors = $derived(snap?.load_errors ?? []);
   const retired = $derived(snap?.retired ?? []);
   const gates = $derived(snap?.gates ?? []);
-  const unknownGates = $derived(gates.filter((g) => (g.unknown?.length ?? 0) > 0));
-  const unclassified = $derived(unclassifiedCount(app.sources));
-  const clean = $derived(loadErrors.length === 0 && unknownGates.length === 0 && unclassified === 0);
+  const { loadErrors, unknownGates, unclassified, count } = $derived(findingsOf(snap, app.sources));
 </script>
 
 <section aria-labelledby="ov-h">
@@ -68,7 +65,7 @@
 
   <h3>{t('overview.findings')}</h3>
   <p class="muted">{t('overview.findings.hint')}</p>
-  {#if clean}
+  {#if count === 0}
     <p>{t('overview.findings.none')}</p>
   {/if}
   {#if loadErrors.length > 0}

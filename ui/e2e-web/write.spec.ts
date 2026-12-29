@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from '../e2e/a11y';
-import { diskFiles, editFile, expectQuiet, fakePicker, openPage, PAGE_URL, vaultFiles } from './page';
+import { diskFiles, editFile, expectQuiet, fakePicker, goTo, live, openPage, PAGE_URL, vaultFiles } from './page';
 
 test.use({ locale: 'en-US' });
 
@@ -17,9 +17,9 @@ const FILES = { ...vaultFiles(), [PATH]: RULE };
 
 async function open(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Choose folder' }).click();
-  await expect(page.locator('.connection')).toHaveText('live', { ignoreCase: true, timeout: 30_000 });
+  await expect(live(page)).toContainText('live', { ignoreCase: true, timeout: 30_000 });
 }
-const view = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
+const view = goTo;
 
 async function classOf(page: Page, ruleset: string): Promise<void> {
   await view(page, 'Sources');

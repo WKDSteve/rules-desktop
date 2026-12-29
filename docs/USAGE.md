@@ -37,7 +37,7 @@ needs a second `open` (or `link`). The port is 17616
 
 `rules-hub install [--autostart] [--shortcut] [--no-path]` copies the program to a fixed place and ends with the call that starts
 it; `autostart on|off|status` starts the
-hub with your login, and the menu Options of the page has the same switch; nothing registers it by itself; `uninstall [--purge-settings]` takes all of that away again (`scripts/uninstall.ps1` or
+hub with your login, and the options of the page have the same switch; nothing registers it by itself; `uninstall [--purge-settings]` takes all of that away again (`scripts/uninstall.ps1` or
 `scripts/uninstall.sh` then removes the program file).
 
 ## Which rule sets may be shown as what: `sources.json`
@@ -75,7 +75,7 @@ away that held something back, a default where there was none) is asked first; "
 | Sources | The rule sets of the vault (make one, archive one, bring one back) and the data classes of this device (`sources.json`): the keys with class and number of files, the default, and the files that have no class. Set, take away or add a class; a change that releases more is asked first. |
 | Rules | The list, with filters for family, severity and kind of check, and a search over titles and, once the hub has read them, over the texts. |
 
-A rule opens beside the list: its text as text, its file and line (copy, or **Open in Neovim**, which starts an editor on
+A rule opens at the right: its text as text, its file and line (copy, or **Open in Neovim**, which starts an editor on
 the machine the hub runs on), the version of its file, and its check and agent question as data. A check is shown, never
 run. *Insert an intent* above the list takes what another app hands over (`wkd-intent/1`), pasted or as a file: it opens
 the rule it names, or the form of a new rule filled in; nothing is written before you save.
@@ -92,19 +92,29 @@ The page follows the rule files: when one changes on disk, the list changes by i
 focus back asks for a scan.
 
 Keys: `g h`, `g f`, `g v`, `g c`, `g w`, `g s`, `g l` switch the view; `j` and `k` move; `Enter` opens; `/` goes to the search; `Esc` closes;
-`Ctrl+K` opens the palette (actions and rules in one box). The single keys can be switched off in the menu *Options*.
+`Ctrl+K` opens the palette (actions and rules in one box). The single keys can be switched off in the *Options*.
 Back and Forward of the browser walk through the views and the rules you opened.
 
 The title of the tab names the folder of the vault (`Rules - rules-vault`), so two open vaults are told apart.
 
-The menu bar has three menus. *View* holds the views and nothing else: Overview, Families, Rules and Views, and in the
-submenu *Check* Coverage, Waivers and Sources; its title names the view shown (German for instance *Ansicht, aktuell:
-Regeln*). *Options* holds the language (English, German), the appearance (as the system, light, dark), the behaviour
-(single keys, the hub at login) and *Read again*; the language, the colours and the single keys are remembered in the
-browser. *Help* has the keys and the documentation, and *Versions*: what this
-build is made of (its version, commit and release, the kit, and the engine that answers beside the commit the build was
-tested with; a difference is said in words), with *Copy as text* for a report. In a submenu `Right` or `Enter` goes in and `Left` or `Esc` back; in a
-narrow window it folds open inside its menu.
+The rail at the left has two areas: *Rule set* (the views Overview, Families, Rules and Views) and *Check* (Coverage,
+Waivers and Sources). The views of an area are its tabs, above the content; each tab and each area is a link, so the
+browser opens it in a new tab, too. An area comes back at the view you left it at. The side bar beside the content lists
+your saved views and the families with their counts; it is open in Rules and Views and folds away everywhere. A rule
+opens in a panel at the right, whose width you drag; closing the panel closes the rule. In a narrow window both panels
+lie over the content, and the rail shows its icons only. `F6` and `Shift+F6` go from one part of the page to the next.
+
+The status bar at the lower edge says which vault is shown, whether the page is connected, how many findings the
+overview has (a click goes there), and holds the keys.
+
+*Options*, at the end of the rail, opens a window beside the page that does not block it: *General* has the language
+(English, German), the colours (as the system, light, dark), the single keys and the hub at login; the language, the
+colours, the single keys and which panels are open are remembered in the browser. *About* says what this build is made of
+(its version, commit and release, the kit, and the engine that answers beside the commit the build was tested with; a
+difference is said in words), with *Copy as text* for a report.
+
+The menu bar holds actions: *Actions* has *New rule*, *Read again* and *Options*; *Help* has the documentation and
+*Versions*, which opens *About*.
 
 ## When something is wrong
 

@@ -74,7 +74,6 @@
 
 <section aria-labelledby="rules-h">
   <h2 id="rules-h">{t('nav.rules')}</h2>
-  {#if !app.readOnly}<button type="button" class="new" onclick={() => app.openNewRule()}>{t('new.open')}</button>{/if}
 
   <details class="intent">
     <summary>{t('intent.title')}</summary>
@@ -178,51 +177,53 @@
   {#if shown.length === 0}
     <p class="muted">{t('list.empty')}</p>
   {:else}
-    <table aria-label={t('list.label')}>
-      <thead>
-        <tr>
-          <th scope="col">
-            <input
-              type="checkbox"
-              aria-label={t('bulk.mark_all')}
-              data-hint={t('hint.form.bulk.mark_all')}
-              checked={allMarked}
-              disabled={writable.length === 0}
-              onchange={(e) => app.markShown(e.currentTarget.checked)}
-            />
-          </th>
-          <th scope="col">{t('list.id')}</th>
-          <th scope="col">{t('list.title')}</th>
-          <th scope="col">{t('list.severity')}</th>
-          <th scope="col">{t('list.check')}</th>
-          <th scope="col">{t('list.class')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each shown as rule (rule.id)}
-          {@const cls = app.classOfRule(rule)}
-          <tr id={`rule-${rule.id}`} use:contextTarget={ruleTarget(rule.id)} class:cursor={app.selectedId === rule.id} aria-current={app.selectedId === rule.id ? 'true' : undefined}>
-            <td>
+    <div class="list">
+      <table aria-label={t('list.label')}>
+        <thead>
+          <tr>
+            <th scope="col">
               <input
                 type="checkbox"
-                aria-label={t('bulk.mark', { id: rule.id })}
-                data-hint={t('hint.form.bulk.mark')}
-                checked={app.marked.has(rule.id)}
-                disabled={!app.canWrite(rule)}
-                onchange={() => app.toggleMark(rule.id)}
+                aria-label={t('bulk.mark_all')}
+                data-hint={t('hint.form.bulk.mark_all')}
+                checked={allMarked}
+                disabled={writable.length === 0}
+                onchange={(e) => app.markShown(e.currentTarget.checked)}
               />
-            </td>
-            <th scope="row"><code translate="no">{shownText(rule.id)}</code></th>
-            <td class="title">
-              <button type="button" onclick={() => void app.openDetail(rule.id)}>{shownText(titleText(rule.title, rule.id))}</button>
-            </td>
-            <td><span class={`sev ${rule.severity}`}>{labelOf(app.lang, 'severity', rule.severity)}</span></td>
-            <td>{checkKindOf(rule) === NO_CHECK ? t('check.none') : shownText(checkKindOf(rule))}</td>
-            <td><span class={`cls ${cls}`}>{t(classLabel(cls))}</span></td>
+            </th>
+            <th scope="col">{t('list.id')}</th>
+            <th scope="col">{t('list.title')}</th>
+            <th scope="col">{t('list.severity')}</th>
+            <th scope="col" class="more">{t('list.check')}</th>
+            <th scope="col" class="more">{t('list.class')}</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each shown as rule (rule.id)}
+            {@const cls = app.classOfRule(rule)}
+            <tr id={`rule-${rule.id}`} use:contextTarget={ruleTarget(rule.id)} class:cursor={app.selectedId === rule.id} aria-current={app.selectedId === rule.id ? 'true' : undefined}>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={t('bulk.mark', { id: rule.id })}
+                  data-hint={t('hint.form.bulk.mark')}
+                  checked={app.marked.has(rule.id)}
+                  disabled={!app.canWrite(rule)}
+                  onchange={() => app.toggleMark(rule.id)}
+                />
+              </td>
+              <th scope="row"><code translate="no">{shownText(rule.id)}</code></th>
+              <td class="title">
+                <button type="button" onclick={() => void app.openDetail(rule.id)}>{shownText(titleText(rule.title, rule.id))}</button>
+              </td>
+              <td><span class={`sev ${rule.severity}`}>{labelOf(app.lang, 'severity', rule.severity)}</span></td>
+              <td class="more">{checkKindOf(rule) === NO_CHECK ? t('check.none') : shownText(checkKindOf(rule))}</td>
+              <td class="more"><span class={`cls ${cls}`}>{t(classLabel(cls))}</span></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 </section>
 
@@ -270,7 +271,6 @@
   .search-clear:focus-visible {
     color: var(--text);
   }
-  .new,
   .bar > button {
     background: none;
     border: 1px solid var(--line);
@@ -335,11 +335,26 @@
     overflow-wrap: anywhere;
     border-bottom: 1px solid var(--line);
     text-align: left;
-    vertical-align: baseline;
+    vertical-align: middle;
   }
+  /* A heading and a word are not broken into letters to make a column narrower. */
   thead th {
+    overflow-wrap: break-word;
     color: var(--muted);
     font-size: 0.8rem;
+  }
+  tbody th,
+  .more {
+    white-space: nowrap;
+  }
+  .list {
+    container-type: inline-size;
+  }
+  /* Beside an open rule or on a phone the list keeps the id, the title and the severity; the rule itself shows the rest. */
+  @container (inline-size < 34rem) {
+    .more {
+      display: none;
+    }
   }
   tr.cursor {
     background: var(--accent-soft);

@@ -19,11 +19,8 @@ export const ONLINE_DOCS = [
 /** The documents without their text: what the Help menu lists. */
 export const DOC_LIST: DocEntry[] = __DOC_INDEX__.map((d) => ({ ...d, text: '' }));
 
-/** The window "Versions" (views/VersionsDialog.svelte, with the panel of the kit) and what fills it: loaded when it is first asked for. */
-export async function loadVersions() {
-  const [dialog, data, kit] = await Promise.all([import('../views/VersionsDialog.svelte'), import('./versions'), import('appkit-ui/versions')]);
-  return { Dialog: dialog.default, versionsOf: data.versionsOf, systemOf: data.systemOf, labels: kit.versionsLabels };
-}
+/** The options with their page "About" (views/Options.svelte): loaded when they are first asked for. */
+export const loadOptions = async () => (await import('../views/Options.svelte')).default;
 
 /** The documents with their text, and the window that shows them. */
 export async function loadDocs() {

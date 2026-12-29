@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { expect, isMachineFault, test } from './load-guard';
 import type { Locator, Page } from '@playwright/test';
 import { expectAccessible, violations, watchViolations } from './a11y';
+import { checkFrame } from 'appkit-ui/shell-check';
 import { STATE } from './global';
 import { changedFiles, changedLines, HOSTILE, ORIGIN, pairingLink, TASKS_PORT } from './hub';
 
@@ -33,11 +34,26 @@ async function pair(page: Page): Promise<void> {
   }, state().token);
   await page.goto('/');
   await expect(page.getByRole('menubar')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'live' })).toBeVisible();
+  await expect(page.locator('[data-status="connection"]')).toContainText('live');
 }
 
-async function view(page: Page, name: 'Overview' | 'Families' | 'Rules' | 'Coverage' | 'Waivers'): Promise<void> {
-  await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+const CHECK = ['Coverage', 'Waivers', 'Sources'];
+const area = (page: Page, name: 'Rule set' | 'Check') => page.getByRole('navigation').getByRole('link', { name, exact: true });
+const tabOf = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+
+/** Goes to a view: its area in the rail when another one is shown, then its tab. */
+async function view(page: Page, name: 'Overview' | 'Families' | 'Rules' | 'Views' | 'Coverage' | 'Waivers' | 'Sources'): Promise<void> {
+  if ((await tabOf(page, name).count()) === 0) await area(page, CHECK.includes(name) ? 'Check' : 'Rule set').click();
+  await tabOf(page, name).click();
+  await expect(tabOf(page, name)).toHaveAttribute('aria-selected', 'true');
+}
+
+/** The options, a float beside the page, opened from the end of the rail. */
+async function openOptions(page: Page): Promise<Locator> {
+  await page.getByRole('navigation').getByRole('button', { name: 'Options', exact: true }).click();
+  const options = page.getByRole('dialog', { name: 'Options' });
+  await expect(options).toBeVisible();
+  return options;
 }
 
 /**
@@ -63,7 +79,7 @@ test.afterEach(async ({ page }) => {
   await noProblems(page);
 });
 
-test('the menu switches the start at login, and no test touches the registry', async ({ page }) => {
+test('the options switch the start at login, and no test touches the registry', async ({ page }) => {
   let on = false;
   const posted: unknown[] = [];
   await page.route('**/api/rules/autostart', async (route) => {
@@ -75,9 +91,8 @@ test('the menu switches the start at login, and no test touches the registry', a
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ on }) });
   });
   await pair(page);
-  await page.getByRole('menuitem', { name: 'Options', exact: true }).click();
-  const entry = page.getByRole('menuitemcheckbox', { name: 'Start the hub at login' });
-  await expect(entry).toHaveAttribute('aria-checked', 'false');
+  const entry = (await openOptions(page)).getByRole('checkbox', { name: 'Start the hub at login' });
+  await expect(entry).not.toBeChecked();
   await entry.click();
   await expect.poll(() => posted).toEqual([{ on: true }]);
   await expect(page.getByText('The hub now starts at login.')).toBeVisible();
@@ -271,7 +286,9 @@ test('a hostile rule set is text, never markup, never a script', async ({ page }
     const detail = page.getByRole('complementary', { name: 'Rule' });
     await expect(detail.getByRole('heading', { name: h.id })).toBeVisible();
     // No element came out of the text.
-    expect(await detail.locator('script, img, iframe, svg, details, form, style').count(), h.id).toBe(0);
+    // (The head of the panel has the id and the kit's own buttons, whose signs are drawn.)
+    expect(await detail.locator('.kit-shell-panel-body').locator('script, img, iframe, svg, details, form, style').count(), h.id).toBe(0);
+    expect(await detail.getByRole('heading', { name: h.id }).locator('*').count(), h.id).toBe(0);
     expect(await detail.locator('a[href]').count(), h.id).toBe(0);
   }
   expect(await page.evaluate(() => (window as unknown as { __xss?: unknown }).__xss)).toBeUndefined();
@@ -300,65 +317,79 @@ test('a rule file that appears on disk appears on the page by itself', async ({ 
 
 test('German, the dark theme and the palette', async ({ page }) => {
   await pair(page);
-  await page.getByRole('menuitem', { name: 'Options', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'Deutsch', exact: true }).click();
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Regeln', exact: true })).toBeVisible();
+  await (await openOptions(page)).getByRole('radio', { name: 'Deutsch', exact: true }).click();
+  await expect(tabOf(page, 'Regeln')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('de');
-  await page.getByRole('menuitem', { name: 'Optionen', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: 'dunkel', exact: true }).click();
+  // The float stays open, in the new language, and does not block the page.
+  const options = page.getByRole('dialog', { name: 'Optionen' });
+  await options.getByRole('radio', { name: 'dunkel', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark');
+  await expectAccessible(page, 'options, dark, German');
+  await tabOf(page, 'Regeln').click();
+  await expect(page.locator('tr#rule-AA-01')).toBeVisible();
+  await expect(options).toBeVisible();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('dialog', { name: 'Befehlspalette' })).toBeVisible();
   await expectAccessible(page, 'palette, dark, German');
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the menu View in ${scheme}: views only, the ones that check in a submenu, by key, by pointer and in a narrow window`, async ({ page }) => {
+  test(`the areas in the rail and their views as tabs in ${scheme}, by key, by pointer and in a narrow window`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await pair(page);
-    const tab = page.getByRole('menuitem', { name: /^View, current: / });
-    const check = page.getByRole('menuitem', { name: /^Check(,|$)/ });
-    const item = (name: string) => page.getByRole('menuitemradio', { name, exact: true });
+    await expect(area(page, 'Rule set')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tab')).toHaveText(['Overview', 'Families', 'Rules', 'Views']);
+    expect(await page.evaluate(checkFrame)).toEqual([]);
 
-    // By key: Down opens the menu, End goes to the submenu, Right into it, Left back out, Enter on a view goes there.
-    await tab.press('ArrowDown');
-    await expect(item('Overview')).toBeFocused();
-    for (const name of ['Overview', 'Families', 'Rules', 'Views']) await expect(item(name)).toBeVisible();
-    // Reading again is no view: it is in Options.
-    await expect(page.getByRole('menuitem', { name: 'Read again' })).toHaveCount(0);
-    await page.keyboard.press('End');
-    await expect(check).toBeFocused();
+    // By key: the arrows walk the tabs, Enter goes there; the focus stays on the tab.
+    await tabOf(page, 'Overview').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(item('Coverage')).toBeFocused();
-    await expectAccessible(page, `the submenu Check ${scheme}`);
-    await page.keyboard.press('ArrowLeft');
-    await expect(check).toBeFocused();
-    await expect(item('Coverage')).toHaveCount(0);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowDown');
+    await expect(tabOf(page, 'Families')).toBeFocused();
+    await expect(tabOf(page, 'Overview')).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'Waivers', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(tabOf(page, 'Families')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=families`);
+
+    // By pointer: another area shows its own views; the way back leads to the view that was left.
+    await area(page, 'Check').click();
+    await expect(page.getByRole('tab')).toHaveText(['Coverage', 'Waivers', 'Sources']);
+    await tabOf(page, 'Waivers').click();
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=waivers`);
+    await area(page, 'Rule set').click();
+    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=families`);
+    await area(page, 'Check').click();
     await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=waivers`);
 
-    // By pointer; the tab and the submenu name the view that is shown.
-    await page.getByRole('menuitem', { name: 'View, current: Waivers', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Check, current: Waivers', exact: true }).hover();
-    await expect(item('Waivers')).toHaveAttribute('aria-checked', 'true');
-    expect(await item('Sources').getAttribute('href')).toBe('/#view=sources');
-    await item('Sources').click();
-    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=sources`);
-
-    // A narrow window folds the submenu open inside its menu; nothing reaches past the edge.
-    await page.setViewportSize({ width: 360, height: 740 });
-    await tab.click();
-    await check.click();
-    await expect(item('Coverage')).toBeVisible();
-    const box = (await item('Coverage').boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(360);
-    await expectAccessible(page, `the submenu Check in a narrow window ${scheme}`);
-    await item('Coverage').click();
-    await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=coverage`);
+    // In every width: the frame is whole, nothing reaches past the edge, and the open rule is seen.
+    await view(page, 'Rules');
+    for (const [width, height] of [[1440, 900], [900, 800], [360, 740]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(checkFrame), `the frame at ${width}`).toEqual([]);
+      await expect(tabOf(page, 'Rules')).toBeInViewport();
+      // An id stands in one line and the table ends inside the content.
+      const list = await page.getByRole('table', { name: 'Rules' }).evaluate((table) => ({
+        lines: Math.max(...[...table.querySelectorAll('tbody th code')].map((code) => code.getClientRects().length)),
+        over: table.getBoundingClientRect().right - table.closest('main')!.getBoundingClientRect().right,
+      }));
+      expect(list.lines, `an id at ${width}`).toBe(1);
+      expect(list.over, `the table at ${width}`).toBeLessThanOrEqual(0);
+      await page.locator('tr#rule-AA-01').getByRole('button').click();
+      const detail = page.getByRole('complementary', { name: 'Rule AA-01' });
+      await expect(detail).toBeVisible();
+      // Once it has slid in.
+      await expect
+        .poll(async () => {
+          const box = await detail.boundingBox();
+          return box !== null && box.x >= 0 && box.x + box.width <= width + 0.5;
+        }, `the rule at ${width}`)
+        .toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `the page at ${width}`).toBeLessThanOrEqual(0);
+      await expectAccessible(page, `an open rule at ${width} ${scheme}`, { drawer: width < 1440 });
+      // Closed with Escape: the focus is back at the rule in the list.
+      await page.keyboard.press('Escape');
+      await expect(detail).toHaveCount(0);
+      await expect(page.locator('tr#rule-AA-01').getByRole('button')).toBeFocused();
+    }
   });
 
   test(`no accessibility violation in ${scheme}: every view and the detail`, async ({ page }) => {
@@ -453,19 +484,17 @@ test('Back and Forward walk the views and the open rule, and the address names t
 
 test('a view is a link: a new tab at its address takes the session of the open tab and shows that view', async ({ page, context }) => {
   await pair(page);
-  const link = page.getByRole('navigation').getByRole('link', { name: 'Families', exact: true });
+  const link = tabOf(page, 'Families');
   const href = await link.getAttribute('href');
-  expect(href).toBe('/#view=families');
-  // The menu's item of the view is the same link.
-  await page.getByRole('menuitem', { name: 'View, current: Overview', exact: true }).click();
-  expect(await page.getByRole('menuitemradio', { name: 'Families', exact: true }).getAttribute('href')).toBe('/#view=families');
-  await page.keyboard.press('Escape');
+  expect(href).toBe(`${ORIGIN}/#view=families`);
+  // An area is a link too, to its first view.
+  expect(await area(page, 'Check').getAttribute('href')).toBe(`${ORIGIN}/#view=coverage`);
   // A tab the browser opens itself (its context menu, a middle click): it gets no copy of this tab's session storage.
   const tab = await context.newPage();
   await prepare(tab);
   await tab.goto(href!);
   await expect(tab.getByRole('table', { name: 'Families' })).toBeVisible();
-  await expect(tab.getByRole('status').filter({ hasText: 'live' })).toBeVisible();
+  await expect(tab.locator('[data-status="connection"]')).toContainText('live');
   expect(await tab.evaluate(() => sessionStorage.getItem('rules-desktop.session'))).toBe(state().token);
   await noProblems(tab);
   await tab.close();
@@ -487,7 +516,7 @@ test('a new tab takes the session of an open tab that answers late', async ({ pa
   await tab.goto('/#view=families');
   await busy;
   await expect(tab.getByRole('table', { name: 'Families' })).toBeVisible();
-  await expect(tab.getByRole('status').filter({ hasText: 'live' })).toBeVisible();
+  await expect(tab.locator('[data-status="connection"]')).toContainText('live');
   expect(await tab.evaluate(() => sessionStorage.getItem('rules-desktop.session'))).toBe(state().token);
   await noProblems(tab);
   await tab.close();
@@ -643,7 +672,7 @@ test('the text of a rule leads to the rules and the tasks it names', async ({ pa
   await pair(page);
   await view(page, 'Rules');
   await page.locator('tr#rule-WR-03').getByRole('button').click();
-  const detail = page.getByRole('complementary');
+  const detail = page.getByRole('complementary', { name: 'Rule' });
   await expect(detail.getByRole('heading', { name: 'WR-03' })).toBeVisible();
   // The task: tasks-desktop of this machine, at the port the family names, in a new tab.
   const task = detail.getByRole('link', { name: 'pub/a-task-of-the-tests' });
@@ -912,8 +941,8 @@ test('a form sent while another write is on its way sends what it said at the cl
 
   // Views: a rename asked for while a fold is on its way writes the title of the click.
   const views = join(state().vault, 'views', 'gate-e2e.md');
-  // The focus is still in a field of the waivers: the link, not the keys.
-  await page.getByRole('navigation').getByRole('link', { name: 'Views', exact: true }).click();
+  // The focus is still in a field of the waivers: the tab, not the keys.
+  await view(page, 'Views');
   const tab = page.getByRole('region', { name: 'Views', exact: true });
   await openNewView(tab);
   await tab.getByLabel('Title', { exact: true }).fill('Gate e2e');
@@ -1026,7 +1055,7 @@ test('a saved view is made, drawn as columns, a list and a matrix, renamed, fold
   await expect(tab.locator('[data-group]').first()).toBeVisible();
   // A rule of a group opens its detail.
   await tab.locator('[data-group] button.rule').first().click();
-  await expect(page.locator('aside, [role="complementary"]').first()).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Rule' })).toBeVisible();
   await expectAccessible(page, 'a saved view as columns');
 
   // Renamed: the title in the file, on the version read.
@@ -1279,22 +1308,22 @@ test('help: a documentation that does not come is said, and asking again opens i
 
 test('help: versions that do not come are said as such, and asking again opens them', async ({ page }) => {
   await pair(page);
-  await page.route(/\/assets\/VersionsDialog.*\.js$/, (route) => route.abort());
+  await page.route(/\/assets\/Options.*\.js$/, (route) => route.abort());
   const open = async () => {
     await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
   };
   await open();
-  await expect(page.getByText('The versions could not be loaded.')).toBeVisible();
+  await expect(page.getByText('The options could not be loaded.')).toBeVisible();
   await expect(page.getByText('The documentation could not be loaded.')).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: 'Versions' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Options' })).toHaveCount(0);
   // The refused requests are this test's doing (the chunk is preloaded, then imported): no other finding is expected.
   const seen = consoleProblems.get(page) ?? [];
   expect([...new Set(seen)]).toEqual(['error: Failed to load resource: net::ERR_FAILED']);
   seen.length = 0;
-  await page.unroute(/\/assets\/VersionsDialog.*\.js$/);
+  await page.unroute(/\/assets\/Options.*\.js$/);
   await open();
-  await expect(page.getByRole('dialog', { name: 'Versions' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Options' }).locator('[data-group="app"]')).toBeVisible();
 });
 
 test('help: the documentation opens from the menu and is searched, the name leads to the overview, a click beside a dialog closes it', async ({
@@ -1333,7 +1362,7 @@ test('help: the documentation opens from the menu and is searched, the name lead
 
   // The name at the left of the bar goes back to the overview.
   await page.getByRole('button', { name: 'Rules', exact: true }).first().click();
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(tabOf(page, 'Overview')).toHaveAttribute('aria-selected', 'true');
 
   // The dialog of a new rule: empty, a click beside it closes it; with a title typed in, it stays.
   await view(page, 'Rules');
@@ -1359,9 +1388,9 @@ test('help: Versions names the build, the kit and the engine beside its pin, and
   });
   await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Versions', exact: true }).click();
-  const versions = page.getByRole('dialog', { name: 'Versions' });
+  const versions = page.getByRole('dialog', { name: 'Options' });
   await expect(versions).toBeVisible();
-  expect(chunks.some((url) => url.includes('VersionsDialog'))).toBe(true);
+  expect(chunks.some((url) => url.includes('/Options'))).toBe(true);
 
   // The app with the version the hub reports; a build of the tests belongs to no release.
   const app = versions.locator('[data-group="app"]');

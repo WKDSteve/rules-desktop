@@ -356,7 +356,9 @@
     border-bottom: 1px solid var(--line);
     text-align: left;
   }
+  /* A heading and a word are not broken into letters to make a column narrower. */
   thead th {
+    overflow-wrap: break-word;
     color: var(--muted);
     font-size: 0.8rem;
   }

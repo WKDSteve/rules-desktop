@@ -1,7 +1,12 @@
+<script lang="ts" module>
+  /** The id of the heading of the open rule, in the head of the panel. */
+  export const HEADING = 'rule-heading';
+</script>
+
 <script lang="ts">
   // One rule: its words as text (never markup, never run), where it lives, the version of its file, and its check
   // as data. The class is the hub's word for the file. The rule text is the engine's; hidden characters in it are
-  // shown as ⟦U+…⟧.
+  // shown as ⟦U+…⟧. It stands in the panel on the right of the shell, whose head (App.svelte) names the rule.
   import { routeHref } from 'appkit-ui/route';
   import type { App } from '../lib/app.svelte';
   import { labelOf, translate, type Key } from '../lib/i18n';
@@ -24,13 +29,12 @@
     }
   }
   const ids = $derived(new Set(app.rules.map((r) => r.id)));
-  let heading: HTMLHeadingElement | undefined = $state();
   /** A plain click opens the rule here, and the focus goes to its heading (the link is gone); others are the browser's. */
   function follow(event: MouseEvent, id: string): void {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     void app.openDetail(id);
-    heading?.focus();
+    document.getElementById(HEADING)?.focus();
   }
   // The editor is open for one rule; another rule starts without it.
   let editing = $state(false);
@@ -46,12 +50,7 @@
   });
 </script>
 
-<aside aria-label={t('detail.label')}>
-  <div class="head">
-    <h2 bind:this={heading} tabindex="-1">{detail.state === 'ok' ? shownText(detail.doc.rule.id) : t('detail.label')}</h2>
-    <button type="button" onclick={() => app.closeDetail()}>{t('detail.close')}</button>
-  </div>
-
+<div class="detail">
   {#if detail.state === 'loading'}
     <p role="status">{t('detail.loading')}</p>
   {:else if detail.state === 'failed'}
@@ -120,30 +119,11 @@
       <pre translate="no">{asJson(rule.agent)}</pre>
     {/if}
   {/if}
-</aside>
+</div>
 
 <style>
-  aside {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    padding: 0.8rem 1rem;
-    min-width: 0;
-    align-self: start;
-    position: sticky;
-    top: 0.5rem;
-    max-height: calc(100vh - 1rem);
-    overflow: auto;
-  }
-  .head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .head h2 {
-    margin: 0;
-    font-family: var(--mono);
+  .detail {
+    padding: 0.6rem 0.9rem 1rem;
   }
   button {
     background: none;

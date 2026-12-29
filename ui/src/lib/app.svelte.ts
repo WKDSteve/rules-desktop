@@ -37,6 +37,7 @@ import {
 } from './write';
 
 export type Phase = 'starting' | 'needs_pairing' | 'offline' | 'unavailable' | 'ready';
+export type OptionsPageId = 'general' | 'about';
 export type Connection = 'live' | 'reconnecting' | 'offline';
 export type View = 'overview' | 'families' | 'rules' | 'views' | 'coverage' | 'waivers' | 'sources';
 export type Theme = 'auto' | 'light' | 'dark';
@@ -223,6 +224,10 @@ export class App {
   /** The ids the hub found the words of the filter in, with the state of its index; `null`: no text search. */
   searchHits = $state.raw<SearchHits | null>(null);
   paletteOpen = $state(false);
+  /** The page of the options that is open; null: they are closed. */
+  optionsPage = $state<OptionsPageId | null>(null);
+  /** Goes up by one each time the options are asked for, also while they are open. */
+  optionsAsked = $state(0);
   notice = $state.raw<Notice | null>(null);
   /** Whether the hub starts at login; null: nothing to switch here. */
   autostart = $state<boolean | null>(null);
@@ -273,6 +278,11 @@ export class App {
     } catch {
       return null;
     }
+  }
+
+  /** Where the page keeps how its panels are arranged (never a rule): the storage of the preferences. */
+  get placesStore(): Pick<Storage, 'getItem' | 'setItem'> {
+    return this.env.prefs;
   }
 
   // ── derived ───────────────────────────────────────────────────────────
@@ -862,6 +872,11 @@ export class App {
 
   openPalette(): void {
     if (this.phase === 'ready') this.paletteOpen = true;
+  }
+
+  openOptions(page: OptionsPageId = 'general'): void {
+    this.optionsPage = page;
+    this.optionsAsked += 1;
   }
 
   closePalette(): void {

@@ -28,8 +28,8 @@ local function away(steps, sel)
   local in_dialog = sel:find("^dialog%[open%]") ~= nil
   -- in the dialog the pointer goes to its last button (Cancel, no hint), the tap to its heading (a tap on a button
   -- would press it)
-  local point = in_dialog and "dialog[open] button:last-of-type" or "header .connection"
-  local tap = in_dialog and "dialog[open] h2" or "header .connection"
+  local point = in_dialog and "dialog[open] button:last-of-type" or "[data-status=connection]"
+  local tap = in_dialog and "dialog[open] h2" or "[data-status=connection]"
   steps[#steps + 1] = { blur = true }
   steps[#steps + 1] = { hover = point }
   steps[#steps + 1] = {
@@ -73,10 +73,20 @@ local function looks(steps, name, sel, shot)
   steps[#steps + 1] = { shot = shot }
 end
 
+-- Goes to a view: its area in the rail (Check for the sources and the waivers), then its tab.
 local function view(steps, name)
-  steps[#steps + 1] = { click = "nav a[href*='view=" .. name .. "']" }
-  steps[#steps + 1] =
-    { wait = "document.querySelector(\"nav a[aria-current='page'][href*='view=" .. name .. "']\") !== null" }
+  local first = (name == "sources" or name == "waivers") and "coverage" or "overview"
+  steps[#steps + 1] = {
+    expect = "((a) => (a && !a.hasAttribute('aria-current') && a.click(), true))"
+      .. "([...document.querySelectorAll('nav a')].at("
+      .. (first == "coverage" and "1" or "0")
+      .. "))",
+    note = "the area of " .. name,
+  }
+  local tab = "[role=tab][href*='view=" .. name .. "']"
+  steps[#steps + 1] = { wait = 'document.querySelector("' .. tab .. '") !== null' }
+  steps[#steps + 1] = { click = tab }
+  steps[#steps + 1] = { wait = 'document.querySelector("' .. tab .. '").getAttribute("aria-selected") === "true"' }
 end
 
 -- One pass over the forms: `check` is all_three or looks.
@@ -89,19 +99,20 @@ local function pass(steps, check, tag)
 
   steps[#steps + 1] = { click = "tr#rule-WR-01 button" }
   steps[#steps + 1] = {
-    wait = "document.querySelector('aside label[data-hint] select') !== null"
-      .. " || [...document.querySelectorAll('aside button')].some((b) => ['Edit', 'Bearbeiten']"
+    wait = "document.querySelector('[data-surface=aside] label[data-hint] select') !== null"
+      .. " || [...document.querySelectorAll('[data-surface=aside] button')].some((b) => ['Edit', 'Bearbeiten']"
       .. ".includes(b.textContent.trim()))",
     timeout = 10000,
     note = "the rule is open and may be edited (its editor stays open from the pass before)",
   }
   steps[#steps + 1] = {
-    expect = "((b) => (b && b.click(), true))([...document.querySelectorAll('aside button')].find((b) =>"
+    expect = "((b) => (b && b.click(), true))([...document.querySelectorAll('[data-surface=aside] button')].find((b) =>"
       .. " ['Edit', 'Bearbeiten'].includes(b.textContent.trim())))",
     note = "open the editor of WR-01",
   }
-  steps[#steps + 1] = { wait = "document.querySelector('aside label[data-hint] select') !== null", timeout = 5000 }
-  check(steps, "RuleEditor: severity", "aside label[data-hint] select", tag .. "-editor")
+  steps[#steps + 1] =
+    { wait = "document.querySelector('[data-surface=aside] label[data-hint] select') !== null", timeout = 5000 }
+  check(steps, "RuleEditor: severity", "[data-surface=aside] label[data-hint] select", tag .. "-editor")
 
   steps[#steps + 1] = { click = "button.new" }
   steps[#steps + 1] =
@@ -114,6 +125,7 @@ local function pass(steps, check, tag)
   check(steps, "Sources: name of a new rule set", "form label[data-hint] input[type=text]", tag .. "-sources")
 
   view(steps, "views")
+  steps[#steps + 1] = { wait = "document.querySelector('details.new') !== null", note = "the view comes on demand" }
   steps[#steps + 1] = { expect = "(document.querySelector('details.new').open = true, true)" }
   steps[#steps + 1] = { wait = "document.querySelector('details.new label[data-hint] input') !== null" }
   check(steps, "ViewsView: title of a new view", "details.new label[data-hint] input", tag .. "-views")
@@ -122,15 +134,20 @@ local function pass(steps, check, tag)
   check(steps, "Waivers: the rule", "input[list=waiver-rules]", tag .. "-waivers")
 end
 
--- The language as a person picks it: the menu Options (Optionen) of the bar, then the radio item of its section Language.
+-- The language as a person picks it: Options at the end of the rail, then the choice of the language; closed again, so that
+-- the float covers no field.
 local function lang(steps, code, item)
-  steps[#steps + 1] = { click = "[role=menubar] button[data-for=options]", note = "open the menu Options" }
-  local find = "[...document.querySelectorAll('[role=menu] [role=menuitemradio]')].find((m) => m.textContent.includes('"
+  steps[#steps + 1] = { click = "nav button[data-rail=options]", note = "open the options" }
+  local find = "[...document.querySelectorAll('input[name=options-lang]')].find((m) => m.closest('label')"
+    .. ".textContent.includes('"
     .. item
     .. "'))"
-  steps[#steps + 1] = { wait = find .. " !== undefined", timeout = 5000, note = "the menu offers " .. item }
+  steps[#steps + 1] = { wait = find .. " !== undefined", timeout = 5000, note = "the options offer " .. item }
   steps[#steps + 1] = { expect = "(" .. find .. ".click(), true)", note = "pick " .. item }
   steps[#steps + 1] = { wait = "document.documentElement.lang === '" .. code .. "'", timeout = 5000 }
+  steps[#steps + 1] = { press = "Escape" }
+  steps[#steps + 1] =
+    { wait = "document.querySelector('input[name=options-lang]') === null", note = "the options are closed" }
 end
 
 local steps = {
