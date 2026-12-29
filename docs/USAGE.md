@@ -101,8 +101,9 @@ The rail at the left has two areas: *Rule set* (the views Overview, Families, Ru
 Waivers and Sources). The views of an area are its tabs, above the content; each tab and each area is a link, so the
 browser opens it in a new tab, too. An area comes back at the view you left it at. The side bar beside the content lists
 your saved views and the families with their counts; it is open in Rules and Views and folds away everywhere. A rule
-opens in a panel at the right, whose width you drag; closing the panel closes the rule. In a narrow window both panels
-lie over the content, and the rail shows its icons only. `F6` and `Shift+F6` go from one part of the page to the next.
+opens in a panel at the right, whose width you drag; closing the panel closes the rule. In a narrower window
+both panels lie over the content, and going to another view closes the rule; on the width of a phone the rail is a bar
+at the lower edge. `F6` and `Shift+F6` go from one part of the page to the next.
 
 The status bar at the lower edge says which vault is shown, whether the page is connected, how many findings the
 overview has (a click goes there), and holds the keys.

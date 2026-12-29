@@ -80,6 +80,8 @@
     return () => app.stop();
   });
 
+  /** The view came with Back or Forward: it is shown where it was left. */
+  let returning = false;
   // Back and Forward: the view and the open rule are places of the tab's history. The state is in `history.state`, and
   // the place is in the fragment of the address too (appkit-ui/nav): a reload and a link in a new tab open it.
   const nav = installNav<NavState>({
@@ -178,6 +180,22 @@
     if (ruleId !== null && shell.width !== 'wide') untrack(() => shell.set('aside', true));
     return stop;
   });
+  // Where the rule lies over the content, going to another view leaves it: the view would come up unseen behind it. Back
+  // and Forward name the rule themselves, and a rule that was opened together with the view stays. Before the place
+  // is recorded, so that it is one step of the history.
+  let viewBefore: View | null = null;
+  let ruleBefore: string | null = null;
+  $effect.pre(() => {
+    const view = app.view;
+    const id = ruleId;
+    untrack(() => {
+      const moved = viewBefore !== null && viewBefore !== view;
+      const stayed = id !== null && id === ruleBefore;
+      if (moved && stayed && !returning && shell.width !== 'wide') app.closeDetail();
+      viewBefore = view;
+      ruleBefore = id;
+    });
+  });
   // The names of the saved views, when the side bar first shows them; the view itself reads them again.
   $effect(() => {
     if (app.phase === 'ready' && shell.isOpen('side') && app.viewsState === 'idle') void untrack(() => app.loadViews());
@@ -199,7 +217,6 @@
 
   // The content scrolls, not the window: another view starts at its top, Back and Forward where it was left.
   const scrolls = new Map<View, number>();
-  let returning = false;
   $effect.pre(() => {
     const view = app.view;
     void tick().then(() => {

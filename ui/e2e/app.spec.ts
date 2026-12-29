@@ -482,6 +482,33 @@ test('Back and Forward walk the views and the open rule, and the address names t
   await expect(detail.getByRole('heading', { name: 'AA-01' })).toBeVisible();
 });
 
+test('in a narrow window another view is seen, not the rule that lay over the one before', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await pair(page);
+  await view(page, 'Rules');
+  await page.locator('tr#rule-AA-01').getByRole('button').click();
+  const detail = page.getByRole('complementary', { name: 'Rule AA-01' });
+  await expect(detail).toBeVisible();
+  await area(page, 'Check').click();
+  await expect(detail).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'By family' })).toBeInViewport();
+  await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=coverage`);
+  // One step back is the rule again, over its list.
+  await page.goBack();
+  await expect(detail).toBeVisible();
+  await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=rules&rule=AA-01`);
+});
+
+test('in a narrow window a rule picked in the palette is shown, though the view changes with it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await pair(page);
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('AA-01');
+  await page.getByRole('option', { name: /AA-01/ }).first().click();
+  await expect(page.getByRole('complementary', { name: 'Rule AA-01' })).toBeVisible();
+  await expect.poll(() => page.url()).toBe(`${ORIGIN}/#view=rules&rule=AA-01`);
+});
+
 test('a view is a link: a new tab at its address takes the session of the open tab and shows that view', async ({ page, context }) => {
   await pair(page);
   const link = tabOf(page, 'Families');
