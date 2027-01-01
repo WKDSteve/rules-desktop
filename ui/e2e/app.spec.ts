@@ -376,7 +376,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.locator('tr#rule-AA-01').getByRole('button').click();
       const detail = page.getByRole('complementary', { name: 'Rule AA-01' });
       await expect(detail).toBeVisible();
-      // Once it has slid in.
+      // Once it has come in: half faded in, its text has no contrast to measure.
+      await detail.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
       await expect
         .poll(async () => {
           const box = await detail.boundingBox();
