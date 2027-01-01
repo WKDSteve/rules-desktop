@@ -455,7 +455,7 @@
 
 {#if Options}<Options {app} />{/if}
 <!-- Over the options: in a narrow window they are a sheet at the lower edge, where the toast stands. -->
-<div class="messages"><Toast {app} /></div>
+<Toast {app} />
 
 <style>
   .brand-mark {
@@ -511,10 +511,6 @@
     border-radius: var(--radius);
     white-space: nowrap;
     cursor: pointer;
-  }
-  .messages {
-    position: relative;
-    z-index: 41;
   }
   .muted {
     color: var(--muted);
