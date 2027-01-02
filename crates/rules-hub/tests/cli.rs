@@ -1511,3 +1511,104 @@ async fn a_hub_that_ends_leaves_a_secret_that_a_next_hub_wrote_before_its_record
         "5ecre7"
     );
 }
+
+/// `(pid, name)` of the processes whose parent is `parent`.
+fn children_of(parent: u32) -> Vec<(u32, String)> {
+    #[cfg(windows)]
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(format!(
+            "Get-CimInstance Win32_Process -Filter 'ParentProcessId={parent}' | \
+             ForEach-Object {{ \"$($_.ProcessId) $($_.Name)\" }}"
+        ))
+        .output()
+        .expect("the process list");
+    #[cfg(not(windows))]
+    let out = Command::new("ps")
+        .args(["-A", "-o", "pid=,ppid=,comm="])
+        .output()
+        .expect("the process list");
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    text(&out.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let pid = words.next()?.parse().ok()?;
+            #[cfg(not(windows))]
+            if words.next()?.parse::<u32>().ok()? != parent {
+                return None;
+            }
+            Some((pid, words.collect::<Vec<_>>().join(" ")))
+        })
+        .collect()
+}
+
+/// The names of the processes that still run among `pids`, as `(pid, name)`.
+fn alive(pids: &[(u32, String)]) -> Vec<(u32, String)> {
+    #[cfg(windows)]
+    let out = Command::new("tasklist")
+        .args(["/fo", "csv", "/nh"])
+        .output()
+        .expect("the process list");
+    #[cfg(not(windows))]
+    let out = Command::new("ps")
+        .args(["-A", "-o", "pid=,stat=,comm="])
+        .output()
+        .expect("the process list");
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let listed = text(&out.stdout);
+    pids.iter()
+        .filter(|(pid, name)| {
+            listed.lines().any(|line| {
+                #[cfg(windows)]
+                return line.starts_with(&format!("\"{name}\",\"{pid}\","));
+                // A process that ended and is not yet collected (`Z`) does not run.
+                #[cfg(not(windows))]
+                {
+                    let mut words = line.split_whitespace();
+                    words.next() == Some(&pid.to_string())
+                        && !words.next().is_some_and(|s| s.starts_with('Z'))
+                        && words.collect::<Vec<_>>().join(" ") == *name
+                }
+            })
+        })
+        .cloned()
+        .collect()
+}
+
+/// `stop` ends a running hub and with it the Neovim its engine runs in.
+#[tokio::test]
+async fn stop_ends_the_hub_and_the_neovim_of_its_engine() {
+    let mut hub = serve("stop-engine", Some(CLASSES));
+    let token = token(&hub).await;
+    // A question to the engine: its host runs from here on.
+    let (status, snap) = get(&hub, &token, "/api/rules/snapshot").await;
+    assert_eq!(status, 200, "{snap}");
+    let engine: Vec<_> = children_of(hub.child.id())
+        .into_iter()
+        .filter(|(_, name)| name.to_ascii_lowercase().contains("nvim"))
+        .collect();
+    assert!(!engine.is_empty(), "the hub runs no Neovim to stop");
+    assert_eq!(
+        alive(&engine),
+        engine,
+        "the look at the processes finds them"
+    );
+
+    let out = run(&hub.dir, &["stop"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        let hub_runs = hub.child.try_wait().unwrap().is_none();
+        let left = alive(&engine);
+        if !hub_runs && left.is_empty() {
+            break;
+        }
+        assert!(
+            Instant::now() < until,
+            "after stop: hub runs: {hub_runs}, Neovim left: {left:?}"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}

@@ -1463,3 +1463,28 @@ test('help: Versions names the build, the kit and the engine beside its pin, and
   await expect(versions).toHaveCount(0);
   expect(consoleProblems.get(page)).toEqual([]);
 });
+
+test('help: the entries that lead to GitHub open it in a new tab and the app stays where it is', async ({ page, context }) => {
+  // Nothing leaves the machine: GitHub is answered here.
+  await context.route('https://github.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>stand-in</title>' }));
+  await pair(page);
+  await view(page, 'Rules');
+  const here = page.url();
+  const repo = 'https://github.com/WKDSteve/rules-desktop';
+  for (const [entry, url] of [
+    ['GitHub repository', repo],
+    ['Security (opens github.com)', `${repo}/blob/main/docs/SECURITY.md`],
+    ['Programs the hub starts (opens github.com)', `${repo}/blob/main/docs/PROCESSES.md`],
+  ] as const) {
+    await page.getByRole('menuitem', { name: 'Help', exact: true }).click();
+    const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('menuitem', { name: entry }).click()]);
+    await tab.waitForLoadState();
+    expect(tab.url()).toBe(url);
+    // The new tab has no way back to the app.
+    expect(await tab.evaluate(() => window.opener)).toBeNull();
+    await tab.close();
+    expect(page.url()).toBe(here);
+    await expect(tabOf(page, 'Rules')).toHaveAttribute('aria-selected', 'true');
+  }
+  await noProblems(page);
+});
